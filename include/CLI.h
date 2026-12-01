@@ -12,4 +12,5 @@ private:
     static void handleSearch();
     static void handleDelete();
     static void handlePdfExport();
+    static void handleEdit();
 };

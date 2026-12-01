@@ -16,9 +16,10 @@ void CLI::printHeader() {
     std::cout << " 4. Search notes (FTS5)" << std::endl;
     std::cout << " 5. Delete a note" << std::endl;
     std::cout << " 6. Export note to PDF" << std::endl;
-    std::cout << " 7. Exit" << std::endl;
+    std::cout << " 7. Edit a note" << std::endl;
+    std::cout << " 8. Exit" << std::endl;
     std::cout << "========================================" << std::endl;
-    std::cout << "Choose an option (1-7): ";
+    std::cout << "Choose an option (1-8): ";
 }
 
 void CLI::run() {
@@ -46,10 +47,12 @@ void CLI::run() {
         } else if (choice == 6) {
             handlePdfExport();
         } else if (choice == 7) {
+            handleEdit();
+        } else if (choice == 8) {
             std::cout << "\nGoodbye! Thank you for using Mini-Obsidian.\n" << std::endl;
             break;
         } else {
-            std::cout << "\n[!] Unknown option. Choose 1 to 7." << std::endl;
+            std::cout << "\n[!] Unknown option. Choose 1 to 8." << std::endl;
         }
     }
 }
@@ -62,7 +65,7 @@ void CLI::handleList() {
         return;
     }
     for (const auto& n : notes) {
-        std::cout << "[" << n.id << "] " << n.title 
+        std::cout << "[" << n.id << "] " << n.title
                   << "  (created: " << n.createdAt << ")" << std::endl;
     }
 }
@@ -177,7 +180,6 @@ void CLI::handlePdfExport() {
         return;
     }
 
-    // A note titled "Q: ideas?" must not become an illegal Windows filename.
     std::string pdfName = note.title;
     for (char& c : pdfName) {
         if ((unsigned char)c < 32 || std::string("<>:\"/\\|?*").find(c) != std::string::npos) c = '_';
@@ -191,5 +193,42 @@ void CLI::handlePdfExport() {
         std::cout << "[SUCCESS] PDF generated successfully: " << pdfFilename << std::endl;
     } else {
         std::cout << "[!] Failed to export PDF." << std::endl;
+    }
+}
+
+void CLI::handleEdit() {
+    std::cout << "\n--- Edit Note ---" << std::endl;
+    std::cout << "Enter Note ID to edit: ";
+    int id;
+    if (!(std::cin >> id)) {
+        std::cin.clear();
+        std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+        std::cout << "[!] Invalid ID." << std::endl;
+        return;
+    }
+    std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+
+    Note note = NoteStore::getNote(id);
+    if (note.id == -1) {
+        std::cout << "[!] Note with ID " << id << " not found." << std::endl;
+        return;
+    }
+
+    std::cout << "Current title: " << note.title << std::endl;
+    std::cout << "New title (blank to keep): ";
+    std::string newTitle;
+    std::getline(std::cin, newTitle);
+    if (newTitle.empty()) newTitle = note.title;
+
+    std::cout << "Current content: " << note.content << std::endl;
+    std::cout << "New content (blank to keep): ";
+    std::string newContent;
+    std::getline(std::cin, newContent);
+    if (newContent.empty()) newContent = note.content;
+
+    if (NoteStore::updateNote(id, newTitle, newContent)) {
+        std::cout << "[SUCCESS] Note updated." << std::endl;
+    } else {
+        std::cout << "[!] Failed to update note." << std::endl;
     }
 }

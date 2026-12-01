@@ -1,0 +1,330 @@
+#include "../include/Server.h"
+#include "../include/NoteStore.h"
+#include "../include/PreviewEngine.h"
+#include "../include/PdfExport.h"
+#include <httplib.h>
+#include <iostream>
+#include <string>
+#include <filesystem>
+#include <sstream>
+#include <fstream>
+
+namespace fs = std::filesystem;
+
+static std::string escapeJson(const std::string& s) {
+    std::string out;
+    for (char c : s) {
+        switch (c) {
+            case '"':  out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:   out += c;
+        }
+    }
+    return out;
+}
+
+static std::string jsonField(const std::string& body, const std::string& key) {
+    std::string search = "\"" + key + "\"";
+    size_t pos = body.find(search);
+    if (pos == std::string::npos) return "";
+    pos = body.find(':', pos);
+    if (pos == std::string::npos) return "";
+    pos = body.find('"', pos);
+    if (pos == std::string::npos) return "";
+    size_t end = body.find('"', pos + 1);
+    while (end != std::string::npos && body[end - 1] == '\\') {
+        end = body.find('"', end + 1);
+    }
+    if (end == std::string::npos) return "";
+    return body.substr(pos + 1, end - pos - 1);
+}
+
+static std::string getIndexHtml() {
+    return R"MINIOBSIDIAN(<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mini-Obsidian</title>
+<style>
+:root{
+  --bg:#050814;
+  --surface:#0A0A0A;
+  --editor:#000000;
+  --input:#1E1E21;
+  --border:#34343E;
+  --text:#E5E7EB;
+  --muted:#5D597A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column}
+header{background:#34343E;padding:10px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
+header h1{font-size:16px;color:var(--text)}
+header .spacer{flex:1}
+button{background:var(--input);color:var(--text);border:1px solid var(--border);padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px}
+button:hover{background:var(--border);color:var(--text)}
+button.primary{background:var(--muted);border-color:var(--text);color:var(--text);font-weight:600}
+button.danger{background:var(--input);border-color:var(--muted);color:var(--text)}
+input,textarea{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:8px;font-size:14px;font-family:inherit}
+input:focus,textarea:focus{outline:none;border-color:var(--text)}
+.main{display:flex;flex:1;overflow:hidden}
+.sidebar{width:260px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column}
+.sidebar .search{padding:10px}
+.sidebar .search input{width:100%}
+.sidebar .newbtn{margin:0 10px 10px}
+.sidebar ul{list-style:none;overflow-y:auto;flex:1}
+.sidebar li{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);font-size:14px;color:var(--text)}
+.sidebar li:hover{background:var(--border)}
+.sidebar li.active{background:var(--border);border-left:3px solid var(--text)}
+.content{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.toolbar{padding:10px 16px;display:flex;gap:8px;border-bottom:1px solid var(--border);align-items:center}
+.toolbar input.title{flex:1;font-size:16px;font-weight:600;color:var(--text)}
+.editor{flex:1;display:flex;overflow:hidden}
+.editor textarea{flex:1;resize:none;border:none;padding:16px;font-family:'Consolas','Courier New',monospace;font-size:14px;line-height:1.5;background:var(--editor);color:var(--text)}
+.preview{flex:1;padding:16px;overflow-y:auto;border-left:1px solid var(--border);background:var(--editor);color:var(--text)}
+.preview h1,.preview h2,.preview h3{color:var(--text);border-bottom:1px solid var(--border);padding-bottom:6px;margin:12px 0 6px}
+.preview p{margin:8px 0;line-height:1.6;color:var(--text)}
+.preview ul{padding-left:24px;margin:8px 0}
+.preview li{margin:4px 0;color:var(--text)}
+.preview strong{color:var(--text);font-weight:700}
+.preview em{color:var(--muted);font-style:italic}
+.status{padding:6px 16px;font-size:12px;color:var(--muted);border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+<header><h1>Mini-Obsidian</h1><span class="spacer"></span><button onclick="exportCurrent()">Export PDF</button></header>
+<div class="main">
+  <aside class="sidebar">
+    <div class="search"><input id="search" placeholder="Search notes..." oninput="onSearch()"></div>
+    <button class="newbtn" onclick="newNote()">+ New Note</button>
+    <ul id="notelist"></ul>
+  </aside>
+  <section class="content">
+    <div class="toolbar">
+      <input class="title" id="title" placeholder="Note title">
+      <button class="primary" onclick="saveNote()">Save</button>
+      <button class="danger" onclick="deleteNote()">Delete</button>
+    </div>
+    <div class="editor">
+      <textarea id="content" placeholder="Write markdown here..."></textarea>
+      <div class="preview" id="preview"></div>
+    </div>
+    <div class="status" id="status">Ready</div>
+  </section>
+</div>
+<script>
+let currentId=null;
+let allNotes=[];
+async function loadNotes(){
+  const r=await fetch('/api/notes');
+  allNotes=await r.json();
+  renderList(allNotes);
+}
+function renderList(notes){
+  const ul=document.getElementById('notelist');
+  ul.innerHTML='';
+  notes.forEach(n=>{
+    const li=document.createElement('li');
+    li.textContent=n.title;
+    li.dataset.id=n.id;
+    if(n.id===currentId) li.classList.add('active');
+    li.onclick=()=>openNote(n.id);
+    ul.appendChild(li);
+  });
+}
+async function onSearch(){
+  const q=document.getElementById('search').value.trim();
+  if(!q){renderList(allNotes);return;}
+  const r=await fetch('/api/search?q='+encodeURIComponent(q));
+  const res=await r.json();
+  renderList(res);
+}
+async function openNote(id){
+  currentId=id;
+  const r=await fetch('/api/notes/'+id);
+  const n=await r.json();
+  document.getElementById('title').value=n.title;
+  document.getElementById('content').value=n.content;
+  const pr=await fetch('/api/preview/'+id);
+  document.getElementById('preview').innerHTML=await pr.text();
+  document.querySelectorAll('#notelist li').forEach(li=>li.classList.toggle('active', +li.dataset.id===id));
+  setStatus('Opened: '+n.title);
+}
+function newNote(){
+  currentId=null;
+  document.getElementById('title').value='';
+  document.getElementById('content').value='';
+  document.getElementById('preview').innerHTML='';
+  document.querySelectorAll('#notelist li').forEach(li=>li.classList.remove('active'));
+  setStatus('New note');
+}
+async function saveNote(){
+  const title=document.getElementById('title').value.trim();
+  const content=document.getElementById('content').value;
+  if(!title){setStatus('Title required');return;}
+  if(currentId===null){
+    const r=await fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content})});
+    const d=await r.json();
+    currentId=d.id;
+  } else {
+    await fetch('/api/notes/'+currentId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content})});
+  }
+  await loadNotes();
+  const pr=await fetch('/api/preview/'+currentId);
+  document.getElementById('preview').innerHTML=await pr.text();
+  setStatus('Saved');
+}
+async function deleteNote(){
+  if(currentId===null){setStatus('Nothing to delete');return;}
+  if(!confirm('Delete this note?'))return;
+  await fetch('/api/notes/'+currentId,{method:'DELETE'});
+  newNote();
+  await loadNotes();
+  setStatus('Deleted');
+}
+async function exportCurrent(){
+  if(currentId===null){setStatus('Save first');return;}
+  const r=await fetch('/api/export/'+currentId);
+  const d=await r.json();
+  if(d.file){
+    const a=document.createElement('a');
+    a.href='/download/'+encodeURIComponent(d.file);
+    a.download=d.file;
+    a.click();
+    setStatus('Exported '+d.file);
+  } else {
+    setStatus('Export failed');
+  }
+}
+function setStatus(t){document.getElementById('status').textContent=t;}
+loadNotes();
+</script>
+</body>
+</html>)MINIOBSIDIAN";
+}
+
+void Server::run(int port) {
+    httplib::Server svr;
+
+    svr.Get("/api/health", [](const httplib::Request&, httplib::Response& res) {
+        res.set_content("{\"status\":\"ok\"}", "application/json");
+    });
+
+    svr.Get("/api/notes", [](const httplib::Request&, httplib::Response& res) {
+        auto notes = NoteStore::listAllNotes();
+        std::string json = "[";
+        for (size_t i = 0; i < notes.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"id\":" + std::to_string(notes[i].id) +
+                    ",\"title\":\"" + escapeJson(notes[i].title) + "\"" +
+                    ",\"createdAt\":\"" + escapeJson(notes[i].createdAt) + "\"}";
+        }
+        json += "]";
+        res.set_content(json, "application/json");
+    });
+
+    svr.Get(R"(/api/notes/(\d+))", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        Note n = NoteStore::getNote(id);
+        if (n.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
+        std::string json = "{\"id\":" + std::to_string(n.id) +
+            ",\"title\":\"" + escapeJson(n.title) + "\"" +
+            ",\"content\":\"" + escapeJson(n.content) + "\"" +
+            ",\"filePath\":\"" + escapeJson(n.filePath) + "\"" +
+            ",\"createdAt\":\"" + escapeJson(n.createdAt) + "\"}";
+        res.set_content(json, "application/json");
+    });
+
+    svr.Get(R"(/api/preview/(\d+))", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        Note n = NoteStore::getNote(id);
+        if (n.id == -1) { res.status = 404; res.set_content("not found", "text/plain"); return; }
+        res.set_content(PreviewEngine::markdownToHtml(n.content), "text/html");
+    });
+
+    svr.Post("/api/notes", [](const httplib::Request& req, httplib::Response& res) {
+        std::string title = jsonField(req.body, "title");
+        std::string content = jsonField(req.body, "content");
+        if (title.empty()) { res.status = 400; res.set_content("{\"error\":\"title required\"}", "application/json"); return; }
+        int id = NoteStore::createNote(title, content);
+        res.set_content("{\"id\":" + std::to_string(id) + "}", "application/json");
+    });
+
+    svr.Put(R"(/api/notes/(\d+))", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        std::string title = jsonField(req.body, "title");
+        std::string content = jsonField(req.body, "content");
+        Note cur = NoteStore::getNote(id);
+        if (cur.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
+        if (title.empty()) title = cur.title;
+        if (content.empty()) content = cur.content;
+        if (NoteStore::updateNote(id, title, content)) {
+            res.set_content("{\"ok\":true}", "application/json");
+        } else {
+            res.status = 400;
+            res.set_content("{\"error\":\"update failed\"}", "application/json");
+        }
+    });
+
+    svr.Delete(R"(/api/notes/(\d+))", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        if (NoteStore::deleteNote(id)) {
+            res.set_content("{\"ok\":true}", "application/json");
+        } else {
+            res.status = 404;
+            res.set_content("{\"error\":\"not found\"}", "application/json");
+        }
+    });
+
+    svr.Get("/api/search", [](const httplib::Request& req, httplib::Response& res) {
+        std::string q = req.get_param_value("q");
+        auto results = NoteStore::searchNotes(q);
+        std::string json = "[";
+        for (size_t i = 0; i < results.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"id\":" + std::to_string(results[i].id) +
+                    ",\"title\":\"" + escapeJson(results[i].title) + "\"}";
+        }
+        json += "]";
+        res.set_content(json, "application/json");
+    });
+
+    svr.Get(R"(/api/export/(\d+))", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        Note n = NoteStore::getNote(id);
+        if (n.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
+        std::string pdfName = n.title;
+        for (char& c : pdfName) {
+            if ((unsigned char)c < 32 || std::string("<>:\"/\\|?*").find(c) != std::string::npos) c = '_';
+        }
+        if (pdfName.empty()) pdfName = "note";
+        std::string pdfFilename = pdfName + ".pdf";
+        if (PdfExport::exportNoteToPdf(n.title, n.content, pdfFilename)) {
+            res.set_content("{\"ok\":true,\"file\":\"" + escapeJson(pdfFilename) + "\"}", "application/json");
+        } else {
+            res.status = 500;
+            res.set_content("{\"error\":\"export failed\"}", "application/json");
+        }
+    });
+
+    svr.Get(R"(/download/(.+))", [](const httplib::Request& req, httplib::Response& res) {
+        std::string name = req.matches[1].str();
+        if (name.find("..") != std::string::npos || name.find('/') != std::string::npos || name.find('\\') != std::string::npos) {
+            res.status = 400; res.set_content("bad filename", "text/plain"); return;
+        }
+        if (!fs::exists(name)) { res.status = 404; res.set_content("not found", "text/plain"); return; }
+        std::ifstream f(name, std::ios::binary);
+        std::ostringstream ss; ss << f.rdbuf();
+        res.set_content(ss.str(), "application/pdf");
+        res.set_header("Content-Disposition", "attachment; filename=\"" + name + "\"");
+    });
+
+    svr.Get("/", [](const httplib::Request&, httplib::Response& res) {
+        res.set_content(getIndexHtml(), "text/html");
+    });
+
+    std::cout << "Mini-Obsidian running at http://127.0.0.1:" << port << std::endl;
+    svr.listen("127.0.0.1", port);
+}
