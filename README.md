@@ -72,7 +72,7 @@ cmake --build build
 
 ## Test Results
 
-The automated integration test suite verifies the system across 6 critical checkpoints:
+The automated integration test suite verifies the system across 11 critical checkpoints:
 
 ```text
 ========================================
@@ -83,9 +83,14 @@ The automated integration test suite verifies the system across 6 critical check
 [PASS] 3. Read Note from disk & database
 [PASS] 4. FTS5 Full-Text Search ('QuickSort' found instantly)
 [PASS] 5. Export Note to PDF ('test_output.pdf' generated)
-[PASS] 6. Delete Note & cleanup verified
+[PASS] 6. Update Note (title + content + FTS5 re-index)
+[PASS] 7. Rename Note (title + filename, content preserved)
+[PASS] 8. Update validation (empty title / unknown id)
+[PASS] 9. Delete Note & cleanup verified
+[PASS] 10. JSON string decode (\n, \", missing key)
+[PASS] 11. Markdown renders and HTML is escaped
 ========================================
-  ALL 6 TESTS PASSED! (100% SUCCESS)    
+  ALL TESTS PASSED! (100% SUCCESS)      
 ========================================
 ```
 

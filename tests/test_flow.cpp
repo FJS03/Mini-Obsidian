@@ -3,6 +3,8 @@
 #include <filesystem>
 #include "../include/NoteStore.h"
 #include "../include/PdfExport.h"
+#include "../include/PreviewEngine.h"
+#include "../include/SimpleJson.h"
 
 namespace fs = std::filesystem;
 
@@ -75,6 +77,26 @@ int main() {
     Note deletedNote = NoteStore::getNote(id);
     assert(deletedNote.id == -1 && "Note still exists after deletion");
     std::cout << "[PASS] 9. Delete Note & cleanup verified" << std::endl;
+
+    // 10. Test JSON decoding (what the web page sends back for a saved note)
+    std::string title, content;
+    assert(jsonStringField("{\"title\":\"a\\nb\",\"content\":\"say \\\"hi\\\"\"}", "title", title));
+    assert(title == "a\nb" && "Newline escape not decoded");
+    assert(jsonStringField("{\"title\":\"a\\nb\",\"content\":\"say \\\"hi\\\"\"}", "content", content));
+    assert(content == "say \"hi\"" && "Quote escape not decoded");
+    std::string missing;
+    assert(!jsonStringField("{}", "title", missing) && "Missing key must report false");
+    assert(jsonEscape("a\nb") == "a\\nb" && "Escape mismatch");
+    std::cout << "[PASS] 10. JSON string decode (\\n, \\\", missing key)" << std::endl;
+
+    // 11. Test HTML escaping (note text must never become live HTML)
+    std::string escaped = PreviewEngine::markdownToHtml("<script>alert(1)</script>");
+    assert(escaped.find("<script>") == std::string::npos && "Script tag was not escaped");
+    assert(escaped.find("&lt;script&gt;") != std::string::npos && "Escaped text missing");
+    std::string heading = PreviewEngine::markdownToHtml("# Title\n- one\n- two");
+    assert(heading.find("<h1>Title</h1>") != std::string::npos && "Heading broken");
+    assert(heading.find("<li>one</li>") != std::string::npos && "List broken");
+    std::cout << "[PASS] 11. Markdown renders and HTML is escaped" << std::endl;
 
     NoteStore::closeDatabase();
     fs::remove("test_notes.db");

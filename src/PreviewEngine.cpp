@@ -4,6 +4,22 @@
 #include <regex>
 #include <cstdlib>
 
+// Keeps note text from being read as HTML, so a note can never run a script.
+static std::string escapeHtml(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) {
+        switch (c) {
+            case '&':  out += "&amp;"; break;
+            case '<':  out += "&lt;"; break;
+            case '>':  out += "&gt;"; break;
+            case '"':  out += "&quot;"; break;
+            default:   out += c;
+        }
+    }
+    return out;
+}
+
 std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
     std::stringstream in(markdownText);
     std::stringstream out;
@@ -11,6 +27,7 @@ std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
     bool inList = false;
 
     while (std::getline(in, line)) {
+        line = escapeHtml(line);
         if (line.empty()) {
             if (inList) {
                 out << "</ul>\n";
@@ -68,7 +85,7 @@ bool PreviewEngine::openPreviewInBrowser(const std::string& noteTitle, const std
     std::string fullHtml = 
         "<!DOCTYPE html>\n<html>\n<head>\n"
         "<meta charset='utf-8'>\n"
-        "<title>" + noteTitle + " - Preview</title>\n"
+        "<title>" + escapeHtml(noteTitle) + " - Preview</title>\n"
         "<style>\n"
         "  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; "
         "         background-color: #1e1e1e; color: #dcddde; max-width: 800px; margin: 40px auto; padding: 20px; line-height: 1.6; }\n"

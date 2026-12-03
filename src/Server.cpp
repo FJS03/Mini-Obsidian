@@ -2,6 +2,7 @@
 #include "../include/NoteStore.h"
 #include "../include/PreviewEngine.h"
 #include "../include/PdfExport.h"
+#include "../include/SimpleJson.h"
 #include <httplib.h>
 #include <iostream>
 #include <string>
@@ -10,37 +11,6 @@
 #include <fstream>
 
 namespace fs = std::filesystem;
-
-static std::string escapeJson(const std::string& s) {
-    std::string out;
-    for (char c : s) {
-        switch (c) {
-            case '"':  out += "\\\""; break;
-            case '\\': out += "\\\\"; break;
-            case '\n': out += "\\n"; break;
-            case '\r': out += "\\r"; break;
-            case '\t': out += "\\t"; break;
-            default:   out += c;
-        }
-    }
-    return out;
-}
-
-static std::string jsonField(const std::string& body, const std::string& key) {
-    std::string search = "\"" + key + "\"";
-    size_t pos = body.find(search);
-    if (pos == std::string::npos) return "";
-    pos = body.find(':', pos);
-    if (pos == std::string::npos) return "";
-    pos = body.find('"', pos);
-    if (pos == std::string::npos) return "";
-    size_t end = body.find('"', pos + 1);
-    while (end != std::string::npos && body[end - 1] == '\\') {
-        end = body.find('"', end + 1);
-    }
-    if (end == std::string::npos) return "";
-    return body.substr(pos + 1, end - pos - 1);
-}
 
 static std::string getIndexHtml() {
     return R"MINIOBSIDIAN(<!DOCTYPE html>
@@ -103,12 +73,12 @@ input:focus,textarea:focus{outline:none;border-color:var(--text)}
   </aside>
   <section class="content">
     <div class="toolbar">
-      <input class="title" id="title" placeholder="Note title">
+      <input class="title" id="title" placeholder="Note title" oninput="onEdit()">
       <button class="primary" onclick="saveNote()">Save</button>
       <button class="danger" onclick="deleteNote()">Delete</button>
     </div>
     <div class="editor">
-      <textarea id="content" placeholder="Write markdown here..."></textarea>
+      <textarea id="content" placeholder="Write markdown here..." oninput="onEdit()"></textarea>
       <div class="preview" id="preview"></div>
     </div>
     <div class="status" id="status">Ready</div>
@@ -117,6 +87,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--text)}
 <script>
 let currentId=null;
 let allNotes=[];
+let previewTimer=null;
+let dirty=false;
 async function loadNotes(){
   const r=await fetch('/api/notes');
   allNotes=await r.json();
@@ -141,7 +113,19 @@ async function onSearch(){
   const res=await r.json();
   renderList(res);
 }
+function onEdit(){
+  dirty=true;
+  setStatus('Unsaved changes');
+  clearTimeout(previewTimer);
+  previewTimer=setTimeout(updatePreview,250);
+}
+async function updatePreview(){
+  const r=await fetch('/api/preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:document.getElementById('content').value})});
+  document.getElementById('preview').innerHTML=await r.text();
+}
 async function openNote(id){
+  if(dirty && !confirm('Discard unsaved changes?'))return;
+  dirty=false;
   currentId=id;
   const r=await fetch('/api/notes/'+id);
   const n=await r.json();
@@ -153,6 +137,8 @@ async function openNote(id){
   setStatus('Opened: '+n.title);
 }
 function newNote(){
+  if(dirty && !confirm('Discard unsaved changes?'))return;
+  dirty=false;
   currentId=null;
   document.getElementById('title').value='';
   document.getElementById('content').value='';
@@ -174,11 +160,13 @@ async function saveNote(){
   await loadNotes();
   const pr=await fetch('/api/preview/'+currentId);
   document.getElementById('preview').innerHTML=await pr.text();
+  dirty=false;
   setStatus('Saved');
 }
 async function deleteNote(){
   if(currentId===null){setStatus('Nothing to delete');return;}
   if(!confirm('Delete this note?'))return;
+  dirty=false;
   await fetch('/api/notes/'+currentId,{method:'DELETE'});
   newNote();
   await loadNotes();
@@ -199,6 +187,10 @@ async function exportCurrent(){
   }
 }
 function setStatus(t){document.getElementById('status').textContent=t;}
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNote();}
+});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 loadNotes();
 </script>
 </body>
@@ -218,8 +210,8 @@ void Server::run(int port) {
         for (size_t i = 0; i < notes.size(); ++i) {
             if (i) json += ",";
             json += "{\"id\":" + std::to_string(notes[i].id) +
-                    ",\"title\":\"" + escapeJson(notes[i].title) + "\"" +
-                    ",\"createdAt\":\"" + escapeJson(notes[i].createdAt) + "\"}";
+                    ",\"title\":\"" + jsonEscape(notes[i].title) + "\"" +
+                    ",\"createdAt\":\"" + jsonEscape(notes[i].createdAt) + "\"}";
         }
         json += "]";
         res.set_content(json, "application/json");
@@ -230,10 +222,10 @@ void Server::run(int port) {
         Note n = NoteStore::getNote(id);
         if (n.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
         std::string json = "{\"id\":" + std::to_string(n.id) +
-            ",\"title\":\"" + escapeJson(n.title) + "\"" +
-            ",\"content\":\"" + escapeJson(n.content) + "\"" +
-            ",\"filePath\":\"" + escapeJson(n.filePath) + "\"" +
-            ",\"createdAt\":\"" + escapeJson(n.createdAt) + "\"}";
+            ",\"title\":\"" + jsonEscape(n.title) + "\"" +
+            ",\"content\":\"" + jsonEscape(n.content) + "\"" +
+            ",\"filePath\":\"" + jsonEscape(n.filePath) + "\"" +
+            ",\"createdAt\":\"" + jsonEscape(n.createdAt) + "\"}";
         res.set_content(json, "application/json");
     });
 
@@ -244,9 +236,16 @@ void Server::run(int port) {
         res.set_content(PreviewEngine::markdownToHtml(n.content), "text/html");
     });
 
+    svr.Post("/api/preview", [](const httplib::Request& req, httplib::Response& res) {
+        std::string content;
+        jsonStringField(req.body, "content", content);
+        res.set_content(PreviewEngine::markdownToHtml(content), "text/html");
+    });
+
     svr.Post("/api/notes", [](const httplib::Request& req, httplib::Response& res) {
-        std::string title = jsonField(req.body, "title");
-        std::string content = jsonField(req.body, "content");
+        std::string title, content;
+        jsonStringField(req.body, "title", title);
+        jsonStringField(req.body, "content", content);
         if (title.empty()) { res.status = 400; res.set_content("{\"error\":\"title required\"}", "application/json"); return; }
         int id = NoteStore::createNote(title, content);
         res.set_content("{\"id\":" + std::to_string(id) + "}", "application/json");
@@ -254,12 +253,14 @@ void Server::run(int port) {
 
     svr.Put(R"(/api/notes/(\d+))", [](const httplib::Request& req, httplib::Response& res) {
         int id = std::stoi(req.matches[1].str());
-        std::string title = jsonField(req.body, "title");
-        std::string content = jsonField(req.body, "content");
+        std::string title, content;
+        bool hasTitle = jsonStringField(req.body, "title", title);
+        bool hasContent = jsonStringField(req.body, "content", content);
         Note cur = NoteStore::getNote(id);
         if (cur.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
-        if (title.empty()) title = cur.title;
-        if (content.empty()) content = cur.content;
+        // Empty content is a real edit (user cleared the note), so only fall back when the field is missing.
+        if (!hasTitle || title.empty()) title = cur.title;
+        if (!hasContent) content = cur.content;
         if (NoteStore::updateNote(id, title, content)) {
             res.set_content("{\"ok\":true}", "application/json");
         } else {
@@ -285,7 +286,7 @@ void Server::run(int port) {
         for (size_t i = 0; i < results.size(); ++i) {
             if (i) json += ",";
             json += "{\"id\":" + std::to_string(results[i].id) +
-                    ",\"title\":\"" + escapeJson(results[i].title) + "\"}";
+                    ",\"title\":\"" + jsonEscape(results[i].title) + "\"}";
         }
         json += "]";
         res.set_content(json, "application/json");
@@ -302,7 +303,7 @@ void Server::run(int port) {
         if (pdfName.empty()) pdfName = "note";
         std::string pdfFilename = pdfName + ".pdf";
         if (PdfExport::exportNoteToPdf(n.title, n.content, pdfFilename)) {
-            res.set_content("{\"ok\":true,\"file\":\"" + escapeJson(pdfFilename) + "\"}", "application/json");
+            res.set_content("{\"ok\":true,\"file\":\"" + jsonEscape(pdfFilename) + "\"}", "application/json");
         } else {
             res.status = 500;
             res.set_content("{\"error\":\"export failed\"}", "application/json");
