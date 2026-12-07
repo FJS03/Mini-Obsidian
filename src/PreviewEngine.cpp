@@ -5,8 +5,7 @@
 #include <cstdlib>
 
 // Keeps note text from being read as HTML, so a note can never run a script.
-static std::string escapeHtml(const std::string& s) {
-    std::string out;
+static std::string escapeHtml(const std::string& s) {    std::string out;
     out.reserve(s.size());
     for (char c : s) {
         switch (c) {
@@ -18,6 +17,12 @@ static std::string escapeHtml(const std::string& s) {
         }
     }
     return out;
+}
+
+// Bold and italic work in paragraphs and inside bullet points alike.
+static std::string inlineFormat(const std::string& escapedLine) {
+    std::string s = std::regex_replace(escapedLine, std::regex("\\*\\*(.*?)\\*\\*"), "<strong>$1</strong>");
+    return std::regex_replace(s, std::regex("\\*(.*?)\\*"), "<em>$1</em>");
 }
 
 std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
@@ -56,7 +61,7 @@ std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
                 out << "<ul>\n";
                 inList = true;
             }
-            out << "  <li>" << line.substr(2) << "</li>\n";
+            out << "  <li>" << inlineFormat(line.substr(2)) << "</li>\n";
             continue;
         } else if (inList) {
             out << "</ul>\n";
@@ -64,8 +69,7 @@ std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
         }
 
         // 3. Inline Bold (**text**) and Italic (*text*)
-        std::string parsedLine = std::regex_replace(line, std::regex("\\*\\*(.*?)\\*\\*"), "<strong>$1</strong>");
-        parsedLine = std::regex_replace(parsedLine, std::regex("\\*(.*?)\\*"), "<em>$1</em>");
+        std::string parsedLine = inlineFormat(line);
 
         // 4. Regular paragraph
         out << "<p>" << parsedLine << "</p>\n";

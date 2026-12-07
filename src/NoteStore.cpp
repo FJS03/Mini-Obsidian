@@ -5,10 +5,28 @@
 #include <ctime>
 #include <algorithm>
 #include <cstdio>
+#include <cctype>
 #include <filesystem>
 #include <fstream>
 
 static sqlite3* g_db = nullptr;
+
+// FTS5 treats the query as syntax, so a stray quote or '+' makes it fail.
+// Keep only letters, digits and spaces, then make the last word a prefix so
+// "pointer" still finds "Pointers".
+static std::string ftsQuery(const std::string& raw) {
+    std::string safe;
+    for (unsigned char c : raw) {
+        if (std::isalnum(c) || c == ' ') safe += (char)c;
+    }
+    size_t end = safe.find_last_not_of(' ');
+    if (end == std::string::npos) return "";
+    safe.resize(end + 1);
+    while (!safe.empty() && safe[0] == ' ') safe.erase(safe.begin());
+    if (safe.empty()) return "";
+    safe += '*';
+    return safe;
+}
 
 static std::string getCurrentTime() {
     std::time_t now = std::time(nullptr);
@@ -197,6 +215,9 @@ std::vector<Note> NoteStore::searchNotes(const std::string& query) {
     std::vector<Note> results;
     if (!g_db) return results;
 
+    std::string match = ftsQuery(query);
+    if (match.empty()) return results;
+
     const char* sql =
         "SELECT n.id, n.title, n.content, n.filepath, n.created_at "
         "FROM notes n "
@@ -206,7 +227,7 @@ std::vector<Note> NoteStore::searchNotes(const std::string& query) {
 
     sqlite3_stmt* stmt = nullptr;
     if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
-        sqlite3_bind_text(stmt, 1, query.c_str(), -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(stmt, 1, match.c_str(), -1, SQLITE_TRANSIENT);
         while (sqlite3_step(stmt) == SQLITE_ROW) {
             Note n;
             n.id = sqlite3_column_int(stmt, 0);

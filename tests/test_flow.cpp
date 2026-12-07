@@ -36,6 +36,9 @@ int main() {
         if (r.id == id) { foundOurNote = true; break; }
     }
     assert(foundOurNote && "Search did not return our created note");
+    // Half a word must still match ("QuickSor" -> "QuickSort"), and odd input must not throw.
+    assert(!NoteStore::searchNotes("QuickSor").empty() && "Prefix search failed");
+    assert(NoteStore::searchNotes("\"(*").empty() && "Garbage query should be ignored");
     std::cout << "[PASS] 4. FTS5 Full-Text Search ('QuickSort' found instantly)" << std::endl;
 
     std::string testPdf = "test_output.pdf";
@@ -97,6 +100,8 @@ int main() {
     std::string heading = PreviewEngine::markdownToHtml("# Title\n- one\n- two");
     assert(heading.find("<h1>Title</h1>") != std::string::npos && "Heading broken");
     assert(heading.find("<li>one</li>") != std::string::npos && "List broken");
+    std::string listBold = PreviewEngine::markdownToHtml("- **fast** search");
+    assert(listBold.find("<li><strong>fast</strong> search</li>") != std::string::npos && "Bold inside a bullet not rendered");
     std::cout << "[PASS] 11. Markdown renders and HTML is escaped" << std::endl;
 
     // 12. Titles that are not valid file names must still save
