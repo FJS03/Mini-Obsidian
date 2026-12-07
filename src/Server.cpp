@@ -49,6 +49,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--text)}
 .sidebar li{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);font-size:14px;color:var(--text)}
 .sidebar li:hover{background:var(--border)}
 .sidebar li.active{background:var(--border);border-left:3px solid var(--text)}
+.sidebar li:focus{outline:2px solid var(--text);outline-offset:-2px}
 .sidebar li.empty{cursor:default;color:var(--muted);font-style:italic}
 .content{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .toolbar{padding:10px 16px;display:flex;gap:8px;border-bottom:1px solid var(--border);align-items:center}
@@ -112,6 +113,9 @@ function renderList(notes){
     li.dataset.id=n.id;
     if(n.id===currentId) li.classList.add('active');
     li.onclick=()=>openNote(n.id);
+    li.tabIndex=0;
+    li.setAttribute('role','button');
+    li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openNote(n.id);}};
     ul.appendChild(li);
   });
 }
