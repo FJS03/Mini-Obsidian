@@ -15,6 +15,17 @@ add_compile_definitions(SQLITE_ENABLE_FTS5)
 
 include_directories(include)
 
+# Windows only: attach the app icon to the exe so Explorer shows it.
+# The icon path is absolute because windres cannot handle spaces in -I paths,
+# and this project folder contains spaces.
+if (WIN32)
+    enable_language(RC)
+    file(TO_CMAKE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/resources/app.ico" APP_ICON_FILE)
+    configure_file(resources/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+    add_library(app_icon OBJECT "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
+    set_target_properties(app_icon PROPERTIES INCLUDE_DIRECTORIES "")
+endif()
+
 add_library(sqlite3 STATIC src/sqlite3.c)
 
 add_executable(mini_obsidian
@@ -25,6 +36,7 @@ add_executable(mini_obsidian
     src/PreviewEngine.cpp
     src/PdfExport.cpp
     src/Server.cpp
+    $<TARGET_OBJECTS:app_icon>
 )
 target_link_libraries(mini_obsidian PRIVATE sqlite3 ws2_32)
 

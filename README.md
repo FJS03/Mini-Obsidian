@@ -1,82 +1,124 @@
+<img src="docs/icon.png" alt="Mini-Obsidian icon" width="112">
+
 # Mini-Obsidian
 
-> A Lightweight Markdown Note-Taking System with Instant Full-Text Search and PDF Export, written in modern C++.
+> A lightweight Markdown note-taking app with instant full-text search, live preview and one-click PDF export, written in modern C++.
 
-Mini-Obsidian is a fast, local-first note application built to solve the memory-heavy problems of Electron-based apps (like Obsidian, Notion, and Joplin). It stores notes as plain Markdown files on disk, indexes them with SQLite FTS5 for instant search, renders a dark-mode preview in your browser, and exports notes directly to PDF.
+Mini-Obsidian is a fast, local-first note app built to solve the memory-heavy problems of Electron-based apps (like Obsidian, Notion and Joplin). It stores every note as a plain `.md` file on disk, indexes them with SQLite FTS5 for instant search, shows a dark preview while you type, and exports notes straight to PDF.
+
+![Mini-Obsidian running in the browser](docs/screenshot.jpg)
 
 ---
 
 ## Key Features
 
-- **Local-First & Private:** Notes are saved as plain `.md` files in a local folder. You own your files—no cloud, no accounts, no internet required.
-- **Instant Full-Text Search (SQLite FTS5):** Search across all note titles and bodies in milliseconds using SQLite's high-speed FTS5 index.
-- **Obsidian Dark Preview:** Converts Markdown into clean HTML with an Obsidian-inspired dark theme and launches it directly in your browser.
-- **One-Step PDF Export:** Automatically generates print-ready PDF files for homework, assignments, and reports.
-- **Interactive CLI:** Fast, responsive terminal interface to create, list, view, search, and delete notes.
-- **Automated QA:** Includes an automated integration test suite verifying the complete `create -> read -> search -> export -> delete` lifecycle.
+- **Two ways to use it:** a dark web app in your browser (default) and a terminal menu for quick work (`--cli`).
+- **Live Markdown preview:** the right-hand pane updates as you type, with headings, bold, italics and bullet lists.
+- **Local-first and private:** notes are plain `.md` files in the `notes/` folder. No cloud, no accounts, no internet needed.
+- **Instant full-text search (SQLite FTS5):** searches titles and bodies in milliseconds.
+- **One-click PDF export:** generates a print-ready PDF and downloads it.
+- **Safe by default:** note text is shown as text, never executed as HTML.
+- **Automated QA:** a 14-check integration test suite covers the whole `create -> read -> search -> update -> rename -> export -> delete` lifecycle.
+- **Hard to lose notes:** every note is saved as a `.md` file, and the app rebuilds its list from those files if the database is ever missing.
 
 ---
 
-## Architecture & Project Structure
+## Quick Start (Windows)
 
-The project follows a clean, modular architecture separating the storage, search, preview, and user interface layers:
+1. Double-click **`run.bat`**.
+2. The first run builds the app (a few minutes). After that it starts instantly.
+3. Your browser opens at <http://127.0.0.1:8080>.
+4. Write notes in the left pane and watch the preview on the right. `Ctrl + S` saves.
+
+To stop the app, close the minimised **"Mini-Obsidian server"** window.
+
+### Manual build
+
+```bash
+cmake -B build -S .
+cmake --build build --config Release
+./build/Release/mini_obsidian.exe          # web app
+./build/Release/mini_obsidian.exe --cli    # terminal menu
+./build/Release/run_tests.exe              # test suite
+```
+
+The app listens on `127.0.0.1` only, so other computers cannot reach it.
+
+---
+
+## How It Works
+
+```
+Browser  --HTTP-->  Server.cpp (cpp-httplib)  -->  NoteStore (SQLite + FTS5)
+                                                     |
+                                                     -->  FileIO  (notes/*.md)
+                                                     -->  PreviewEngine (Markdown -> HTML)
+                                                     -->  PdfExport (headless browser print)
+```
+
+`Server.cpp` embeds the whole web page as one string, so there is no Node, no bundler and no second process to install.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/notes` | list notes |
+| `GET /api/notes/<id>` | read one note |
+| `POST /api/notes` | create a note |
+| `PUT /api/notes/<id>` | update title and content |
+| `DELETE /api/notes/<id>` | delete a note |
+| `GET /api/search?q=` | FTS5 search |
+| `POST /api/preview` | render unsaved editor text to HTML |
+| `GET /api/preview/<id>` | render a saved note to HTML |
+| `GET /api/export/<id>` | build a PDF, return its filename |
+| `GET /download/<file>` | download the generated PDF |
+
+---
+
+## Project Structure
 
 ```
 Mini-Obsidian/
-├── include/              # Header contracts (API blueprints)
-│   ├── FileIO.h          # Raw disk file operations (.md files)
-│   ├── NoteStore.h       # Core Note model & SQLite manager
-│   ├── PreviewEngine.h   # Markdown parser & HTML generator
-│   ├── PdfExport.h       # Headless PDF export engine
-│   ├── CLI.h             # Interactive terminal interface
-│   └── sqlite3.h         # Embedded database engine header
-├── src/                  # Implementation files
+├── include/                # Header contracts (API blueprints)
+│   ├── FileIO.h            # Raw disk file operations (.md files)
+│   ├── NoteStore.h         # Note model and SQLite manager
+│   ├── PreviewEngine.h     # Markdown parser and HTML generator
+│   ├── PdfExport.h         # Headless PDF export
+│   ├── CLI.h               # Terminal interface
+│   ├── Server.h            # Web server
+│   ├── SimpleJson.h        # Tiny JSON encode/decode helpers
+│   ├── httplib.h           # cpp-httplib (single header)
+│   └── sqlite3.h           # Embedded database header
+├── src/                    # Implementation files
 │   ├── FileIO.cpp
 │   ├── NoteStore.cpp
 │   ├── PreviewEngine.cpp
 │   ├── PdfExport.cpp
 │   ├── CLI.cpp
+│   ├── Server.cpp          # Routes + embedded HTML/CSS/JS
 │   └── sqlite3.c
-├── tests/                # Automated test suite
-│   └── test_flow.cpp
-├── notes/                # Storage directory for user .md files
-├── CMakeLists.txt        # Cross-platform build recipe
+├── tests/test_flow.cpp     # Automated test suite
+├── notes/                  # Your Markdown files live here
+├── docs/
+│   ├── screenshot.jpg      # Screenshot used above
+│   ├── icon.svg            # App icon (served as the browser tab icon)
+│   └── icon.png            # 512x512 icon, rendered with PhotoCraft
+├── resources/
+│   ├── app.ico             # Windows icon for the .exe (16 to 256 px)
+│   └── app.rc              # Tells the Windows build to embed that icon
+├── DEMO.md                 # Five-minute demo script
+├── run.bat                 # One-click start (Windows)
+├── CMakeLists.txt          # Cross-platform build recipe
 └── README.md
-```
-
----
-
-## Building & Running
-
-### Prerequisites
-- Modern C++ Compiler (GCC / MinGW supporting C++17)
-- CMake 3.15 or newer
-
-### 1. Build the Application
-```bash
-cmake -B build -G "MinGW Makefiles"
-cmake --build build
-```
-
-### 2. Run Mini-Obsidian
-```bash
-./build/mini_obsidian.exe
-```
-
-### 3. Run Automated Tests
-```bash
-./build/run_tests.exe
 ```
 
 ---
 
 ## Test Results
 
-The automated integration test suite verifies the system across 11 critical checkpoints:
+The suite runs 14 checks and prints its own report:
 
 ```text
 ========================================
-  RUNNING MINI-OBSIDIAN TEST SUITE      
+  RUNNING MINI-OBSIDIAN TEST SUITE
 ========================================
 [PASS] 1. Database initialized successfully
 [PASS] 2. Create Note (Generated ID: 1)
@@ -89,8 +131,11 @@ The automated integration test suite verifies the system across 11 critical chec
 [PASS] 9. Delete Note & cleanup verified
 [PASS] 10. JSON string decode (\n, \", missing key)
 [PASS] 11. Markdown renders and HTML is escaped
+[PASS] 12. Titles with / : * ? keep saving and editing
+[PASS] 13. Duplicate and very long titles get safe files
+[PASS] 14. Note files return after database loss, without duplicates
 ========================================
-  ALL TESTS PASSED! (100% SUCCESS)      
+  ALL TESTS PASSED! (100% SUCCESS)
 ========================================
 ```
 
@@ -99,8 +144,12 @@ The automated integration test suite verifies the system across 11 critical chec
 ## Authors
 
 - **FJS03** *Data Layer, Core Architecture, FTS5 Search & PDF Export*
+
+The app icon is original vector artwork, rendered to `docs/icon.png` with [PhotoCraft](https://github.com/storytold/photocraft)'s headless CLI. The server serves `docs/icon.svg` as the browser tab icon, so it stays sharp at every size.
+
 ---
 
 ## License
-Copyright (c) 2026 FJS03 . All Rights Reserved. 
+
+Copyright (c) 2026 FJS03. All Rights Reserved.
 Usage and distribution require prior written permission from the authors. See [LICENSE](LICENSE) for details.

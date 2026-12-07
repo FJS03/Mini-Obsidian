@@ -5,6 +5,7 @@
 #include "../include/PdfExport.h"
 #include "../include/PreviewEngine.h"
 #include "../include/SimpleJson.h"
+#include "../include/FileIO.h"
 
 namespace fs = std::filesystem;
 
@@ -97,6 +98,55 @@ int main() {
     assert(heading.find("<h1>Title</h1>") != std::string::npos && "Heading broken");
     assert(heading.find("<li>one</li>") != std::string::npos && "List broken");
     std::cout << "[PASS] 11. Markdown renders and HTML is escaped" << std::endl;
+
+    // 12. Titles that are not valid file names must still save
+    std::string oddTitle = "A/B: C*D? \"E\" <F>|G";
+    int oddId = NoteStore::createNote(oddTitle, "odd body");
+    assert(oddId > 0 && "Note with a bad-for-Windows title was not created");
+    Note oddNote = NoteStore::getNote(oddId);
+    assert(fs::exists("notes/" + oddNote.filePath) && "No file written for odd title");
+    assert(FileIO::readNote(oddNote.filePath) == "odd body" && "Odd-title file content wrong");
+    assert(NoteStore::updateNote(oddId, oddTitle, "odd body v2") && "Editing odd-title note failed");
+    assert(FileIO::readNote(NoteStore::getNote(oddId).filePath) == "odd body v2" && "Odd-title edit not saved");
+    std::cout << "[PASS] 12. Titles with / : * ? keep saving and editing" << std::endl;
+
+    // 13. Same title twice gets its own file, and very long titles still work
+    int copyA = NoteStore::createNote("Same Title", "first");
+    int copyB = NoteStore::createNote("Same Title", "second");
+    Note noteA = NoteStore::getNote(copyA);
+    Note noteB = NoteStore::getNote(copyB);
+    assert(copyA != copyB && noteA.filePath != noteB.filePath && "Two notes share one file");
+    assert(FileIO::readNote(noteA.filePath) == "first" && "First note file overwritten");
+    assert(FileIO::readNote(noteB.filePath) == "second" && "Second note file wrong");
+    int longId = NoteStore::createNote(std::string(300, 'x'), "long title");
+    assert(longId > 0 && fs::exists("notes/" + NoteStore::getNote(longId).filePath) && "Long title lost its file");
+    std::cout << "[PASS] 13. Duplicate and very long titles get safe files" << std::endl;
+
+    NoteStore::deleteNote(oddId);
+    NoteStore::deleteNote(copyA);
+    NoteStore::deleteNote(copyB);
+    NoteStore::deleteNote(longId);
+
+    // 14. Note files are re-imported if the database loses them, and only once
+    fs::create_directories("notes");
+    FileIO::saveNote("import_probe.md", "probe body");
+    NoteStore::closeDatabase();
+    fs::remove("test_notes.db");
+    assert(NoteStore::initDatabase("test_notes.db") && "Re-init after database loss failed");
+
+    auto countProbe = []() {
+        int found = 0;
+        for (const auto& note : NoteStore::listAllNotes()) {
+            if (note.filePath == "import_probe.md") ++found;
+        }
+        return found;
+    };
+    NoteStore::importNotesFromDisk();
+    assert(countProbe() == 1 && "Note file on disk was not imported");
+    NoteStore::importNotesFromDisk();
+    assert(countProbe() == 1 && "Second import duplicated the note");
+    fs::remove("notes/import_probe.md");
+    std::cout << "[PASS] 14. Note files return after database loss, without duplicates" << std::endl;
 
     NoteStore::closeDatabase();
     fs::remove("test_notes.db");

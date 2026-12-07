@@ -14,6 +14,8 @@ class NoteStore {
 public:
     static bool initDatabase(const std::string& dbPath = "notes.db");
     static int createNote(const std::string& title, const std::string& content);
+    // Adds notes/*.md files that the database does not know about yet.
+    static void importNotesFromDisk();
     static Note getNote(int id);
     static std::vector<Note> listAllNotes();
     static std::vector<Note> searchNotes(const std::string& query);

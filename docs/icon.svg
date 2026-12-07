@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Mini-Obsidian</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#1B2450"/>
+      <stop offset="0.55" stop-color="#0B1024"/>
+      <stop offset="1" stop-color="#04060F"/>
+    </linearGradient>
+    <radialGradient id="glowV" cx="0.18" cy="0.12" r="0.85">
+      <stop offset="0" stop-color="#8E7BFF" stop-opacity="0.75"/>
+      <stop offset="0.5" stop-color="#6C5CE7" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#6C5CE7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowT" cx="0.88" cy="0.95" r="0.7">
+      <stop offset="0" stop-color="#35C7BC" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#35C7BC" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="page" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.6" stop-color="#EDF0F9"/>
+      <stop offset="1" stop-color="#BFC6DE"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#B9C1DC"/>
+      <stop offset="1" stop-color="#78809F"/>
+    </linearGradient>
+    <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A794FF"/>
+      <stop offset="0.55" stop-color="#6C5CE7"/>
+      <stop offset="1" stop-color="#35C7BC"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A794FF" stop-opacity="0.9"/>
+      <stop offset="0.45" stop-color="#34343E" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#35C7BC" stop-opacity="0.7"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="118" fill="url(#tile)"/>
+  <rect width="512" height="512" rx="118" fill="url(#glowV)"/>
+  <rect width="512" height="512" rx="118" fill="url(#glowT)"/>
+  <rect x="5" y="5" width="502" height="502" rx="113" fill="none" stroke="url(#edge)" stroke-width="3"/>
+
+  <path d="M160 76 H302 L380 154 V408 A28 28 0 0 1 352 436 H160 A28 28 0 0 1 132 408 V104 A28 28 0 0 1 160 76 Z" fill="url(#page)"/>
+  <path d="M302 76 L380 154 H328 A26 26 0 0 1 302 128 Z" fill="url(#fold)"/>
+
+  <g fill="#2B3157">
+    <rect x="178" y="196" width="132" height="20" rx="10"/>
+    <rect x="178" y="250" width="132" height="20" rx="10" opacity="0.7"/>
+  </g>
+  <rect x="178" y="304" width="84" height="20" rx="10" fill="url(#mark)"/>
+</svg>

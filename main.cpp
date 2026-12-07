@@ -9,6 +9,7 @@ int main(int argc, char* argv[]) {
         std::cerr << "Failed to initialize database." << std::endl;
         return 1;
     }
+    NoteStore::importNotesFromDisk();
 
     bool cliMode = false;
     for (int i = 1; i < argc; ++i) {

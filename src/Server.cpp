@@ -18,6 +18,7 @@ static std::string getIndexHtml() {
 <head>
 <meta charset="utf-8">
 <title>Mini-Obsidian</title>
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
 <style>
 :root{
   --bg:#050814;
@@ -48,6 +49,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--text)}
 .sidebar li{padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);font-size:14px;color:var(--text)}
 .sidebar li:hover{background:var(--border)}
 .sidebar li.active{background:var(--border);border-left:3px solid var(--text)}
+.sidebar li.empty{cursor:default;color:var(--muted);font-style:italic}
 .content{flex:1;display:flex;flex-direction:column;overflow:hidden}
 .toolbar{padding:10px 16px;display:flex;gap:8px;border-bottom:1px solid var(--border);align-items:center}
 .toolbar input.title{flex:1;font-size:16px;font-weight:600;color:var(--text)}
@@ -97,6 +99,13 @@ async function loadNotes(){
 function renderList(notes){
   const ul=document.getElementById('notelist');
   ul.innerHTML='';
+  if(notes.length===0){
+    const li=document.createElement('li');
+    li.className='empty';
+    li.textContent=document.getElementById('search').value.trim()?'No matches':'No notes yet - click + New Note';
+    ul.appendChild(li);
+    return;
+  }
   notes.forEach(n=>{
     const li=document.createElement('li');
     li.textContent=n.title;
@@ -153,6 +162,7 @@ async function saveNote(){
   if(currentId===null){
     const r=await fetch('/api/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content})});
     const d=await r.json();
+    if(!d.id||d.id<1){setStatus('Save failed');return;}
     currentId=d.id;
   } else {
     await fetch('/api/notes/'+currentId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content})});
@@ -248,6 +258,7 @@ void Server::run(int port) {
         jsonStringField(req.body, "content", content);
         if (title.empty()) { res.status = 400; res.set_content("{\"error\":\"title required\"}", "application/json"); return; }
         int id = NoteStore::createNote(title, content);
+        if (id <= 0) { res.status = 500; res.set_content("{\"error\":\"could not save note\"}", "application/json"); return; }
         res.set_content("{\"id\":" + std::to_string(id) + "}", "application/json");
     });
 
@@ -324,6 +335,13 @@ void Server::run(int port) {
 
     svr.Get("/", [](const httplib::Request&, httplib::Response& res) {
         res.set_content(getIndexHtml(), "text/html");
+    });
+
+    svr.Get("/icon.svg", [](const httplib::Request&, httplib::Response& res) {
+        std::ifstream f("docs/icon.svg", std::ios::binary);
+        if (!f) { res.status = 404; res.set_content("no icon", "text/plain"); return; }
+        std::ostringstream ss; ss << f.rdbuf();
+        res.set_content(ss.str(), "image/svg+xml");
     });
 
     std::cout << "Mini-Obsidian running at http://127.0.0.1:" << port << std::endl;
