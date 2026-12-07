@@ -1,12 +1,33 @@
-<img src="docs/icon.png" alt="Mini-Obsidian icon" width="112">
+<p align="center">
+  <img src="docs/icon.png" alt="Mini-Obsidian icon" width="128">
+</p>
 
-# Mini-Obsidian
+<h1 align="center">Mini-Obsidian</h1>
 
-> A lightweight Markdown note-taking app with instant full-text search, live preview and one-click PDF export, written in modern C++.
+<p align="center">
+  A lightweight Markdown note app with instant full-text search, live preview
+  and one-click PDF export, written in modern C++.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&amp;logoColor=white" alt="C++17">
+  <img src="https://img.shields.io/badge/tests-14%20passing-2ea44f" alt="14 tests passing">
+  <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Windows">
+</p>
+
+<p align="center">
+  <a href="docs/media/mini-obsidian-demo.mp4">
+    <img src="docs/media/mini-obsidian-demo.gif" alt="15-second Mini-Obsidian demo" width="760">
+  </a>
+  <br>
+  <sub><b>15-second demo</b> · click the film to watch it with sound</sub>
+</p>
 
 Mini-Obsidian is a fast, local-first note app built to solve the memory-heavy problems of Electron-based apps (like Obsidian, Notion and Joplin). It stores every note as a plain `.md` file on disk, indexes them with SQLite FTS5 for instant search, shows a dark preview while you type, and exports notes straight to PDF.
 
-![Mini-Obsidian running in the browser](docs/screenshot.jpg)
+<p align="center">
+  <img src="docs/screenshot.jpg" alt="Mini-Obsidian running in the browser" width="900">
+</p>
 
 ---
 
@@ -100,10 +121,13 @@ Mini-Obsidian/
 ├── docs/
 │   ├── screenshot.jpg      # Screenshot used above
 │   ├── icon.svg            # App icon (served as the browser tab icon)
-│   └── icon.png            # 512x512 icon, rendered with PhotoCraft
+│   ├── icon.png            # 512x512 icon, rendered with PhotoCraft
+│   └── media/
+│       ├── mini-obsidian-demo.gif  # Demo film, plays in this README
+│       └── mini-obsidian-demo.mp4  # The same film with sound
 ├── resources/
 │   ├── app.ico             # Windows icon for the .exe (16 to 256 px)
-│   └── app.rc              # Tells the Windows build to embed that icon
+│   └── app.rc.in           # Tells the Windows build to embed that icon
 ├── DEMO.md                 # Five-minute demo script
 ├── run.bat                 # One-click start (Windows)
 ├── CMakeLists.txt          # Cross-platform build recipe
