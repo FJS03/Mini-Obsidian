@@ -20,3 +20,14 @@ temp_print.html
 # VS Code settings
 .vscode/
 .idea/
+
+# Report: keep the finished Word/PDF/LaTeX files, ignore build leftovers
+report/latex/*.aux
+report/latex/*.log
+report/latex/*.toc
+report/latex/*.lof
+report/latex/*.lot
+report/latex/*.out
+report/latex/main.pdf
+report/page_numbers.json
+!report/Mini-Obsidian-Project-Report.pdf
