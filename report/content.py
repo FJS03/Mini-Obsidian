@@ -32,6 +32,17 @@ ABSTRACT = (
     "limitations and future work."
 )
 
+ACKNOWLEDGEMENT = (
+    "We would like to express our sincere gratitude to our project supervisor, "
+    f"{SUPERVISOR}, Assistant Professor, Department of Computer Science and Engineering, "
+    "Bangladesh University of Business and Technology (BUBT), for their guidance and support "
+    "throughout the development of this project.\n\n"
+    "We are also grateful to the Department of Computer Science and Engineering for providing "
+    "the academic environment and resources needed to complete this software development project.\n\n"
+    "Finally, we would like to thank everyone who contributed directly or indirectly to the "
+    "successful completion of Mini-Obsidian."
+)
+
 BLOCKS = []
 B = BLOCKS.append
 

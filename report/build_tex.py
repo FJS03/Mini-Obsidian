@@ -20,6 +20,8 @@ SPECIAL = {
     "}": r"\}",
     "~": r"\textasciitilde{}",
     "^": r"\textasciicircum{}",
+    "<": r"\textless{}",
+    ">": r"\textgreater{}",
 }
 
 
@@ -76,6 +78,7 @@ def code(path, size=r"\scriptsize"):
 
 
 HEADER = r"""\documentclass[12pt,a4paper]{report}
+\usepackage[T1]{fontenc}
 \usepackage[a4paper,top=2.4cm,bottom=2.4cm,left=3.0cm,right=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{float}
@@ -95,25 +98,22 @@ def cover():
     rows = " \\\\\n".join(f"{tex(n)} & {tex(i)} & {tex(k)}" for n, i, k in C.STUDENTS)
     return rf"""
 \begin{{titlepage}}
-\begin{{center}}
-\vspace*{{1.2cm}}
-{{\large A project}}\\[0.6cm]
-{{\Huge\bfseries {tex(C.TITLE)}}}\\[1.0cm]
-{{\large {tex(C.COURSE)}}}\\[1.4cm]
-{{\bfseries SUBMITTED BY}}\\[0.3cm]
-\begin{{tabular}}{{|c|c|c|}}
-\hline
+\setlength{{\parindent}}{{0pt}}
+\vspace*{{0.5cm}}
+A project\\[0.3cm]
+{{\large\bfseries {tex(C.TITLE)}}}\\[0.6cm]
+{tex(C.COURSE)}\\[1.0cm]
+{{\bfseries SUBMITTED BY}}\\[0.2cm]
+\begin{{tabular}}{{l l l}}
 \textbf{{Name}} & \textbf{{ID}} & \textbf{{Intake}} \\ \hline
 {rows} \\ \hline
-\end{{tabular}}\\[1.4cm]
+\end{{tabular}}\\[1.0cm]
 {{\bfseries SUPERVISED BY:}}\\[0.2cm]
 {tex(C.SUPERVISOR)}\\
 Assistant Professor,\\
 Department of CSE
-\end{{center}}
 \end{{titlepage}}
 """
-
 
 def front():
     return rf"""
@@ -129,6 +129,13 @@ def front():
 
 {tex(C.ABSTRACT)}
 
+\newpage
+\thispagestyle{{empty}}
+\vspace*{{0.4cm}}
+\begin{{center}}{{\bfseries\large ACKNOWLEDGEMENT}}\end{{center}}
+\vspace{{0.4cm}}
+
+{chr(10).join(tex(p) + chr(10) for p in C.ACKNOWLEDGEMENT.split(chr(10) + chr(10)))}
 \newpage
 \tableofcontents
 \newpage

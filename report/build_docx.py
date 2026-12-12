@@ -175,41 +175,36 @@ def code_block(doc, text, size=8):
 
 
 def cover(doc):
-    for _ in range(2):
-        doc.add_paragraph()
-    para(doc, "A project", size=14, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
-    para(doc, C.TITLE, size=30, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
+    para(doc, "A project", size=12, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
+    para(doc, C.TITLE, size=17, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
     doc.add_paragraph()
-    para(doc, C.COURSE, size=14, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
+    para(doc, C.COURSE, size=12, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
     doc.add_paragraph()
-    para(doc, "SUBMITTED BY", size=12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
+    para(doc, "SUBMITTED BY", size=11, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
 
     t = doc.add_table(rows=1, cols=3)
-    t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for cell, text in zip(t.rows[0].cells, ("Name", "ID", "Intake")):
         cell.text = ""
         run = cell.paragraphs[0].add_run(text)
         run.bold = True
         run.font.size = Pt(12)
         run.font.name = BODY
-        cell.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.CENTER
-        shade(cell, "EDF0F4")
+        cell.paragraphs[0].alignment = WD_ALIGN_PARAGRAPH.LEFT
     for name, sid, intake in C.STUDENTS:
         cells = t.add_row().cells
         for cell, text in zip(cells, (name, sid, intake)):
             cell.text = ""
             p = cell.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             run = p.add_run(text)
             run.font.size = Pt(12)
             run.font.name = BODY
 
     doc.add_paragraph()
-    para(doc, "SUPERVISED BY:", size=12, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
-    para(doc, C.SUPERVISOR, size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
-    para(doc, "Assistant Professor,", size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
-    para(doc, "Department of CSE", size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0)
-
+    para(doc, "SUPERVISED BY:", size=11, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
+    para(doc, C.SUPERVISOR, size=12, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=0)
+    para(doc, "Assistant Professor,", size=11, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=0)
+    para(doc, "Department of CSE", size=11, italic=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=0)
 
 def front_matter(doc):
     doc.add_page_break()
@@ -226,6 +221,17 @@ def front_matter(doc):
     run.font.name = BODY
 
     para(doc, C.ABSTRACT, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
+
+    doc.add_page_break()
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run("ACKNOWLEDGEMENT")
+    run.bold = True
+    run.font.size = Pt(14)
+    run.font.name = BODY
+    doc.add_paragraph()
+    for ack_para in C.ACKNOWLEDGEMENT.split("\n\n"):
+        para(doc, ack_para, align=WD_ALIGN_PARAGRAPH.JUSTIFY)
 
     doc.add_page_break()
     p = doc.add_paragraph()
