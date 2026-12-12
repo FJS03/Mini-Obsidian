@@ -175,10 +175,10 @@ def code_block(doc, text, size=8):
 
 
 def cover(doc):
-    para(doc, "A project", size=12, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
-    para(doc, C.TITLE, size=17, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
+    para(doc, "A project", size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=2)
+    para(doc, C.TITLE, size=17, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=2)
     doc.add_paragraph()
-    para(doc, C.COURSE, size=12, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
+    para(doc, C.COURSE, size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=2)
     doc.add_paragraph()
     para(doc, "SUBMITTED BY", size=11, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
 

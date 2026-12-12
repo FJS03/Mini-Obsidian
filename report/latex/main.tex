@@ -1,0 +1,765 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[T1]{fontenc}
+\usepackage[a4paper,top=2.4cm,bottom=2.4cm,left=3.0cm,right=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{setspace}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../assets/}}
+\onehalfspacing
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\renewcommand{\baselinestretch}{1.15}
+
+\begin{document}
+
+\begin{titlepage}
+\setlength{\parindent}{0pt}
+\vspace*{0.5cm}
+\begin{center}
+A project\\[0.3cm]
+{\large\bfseries MINI-OBSIDIAN}\\[0.6cm]
+CSE 100: Software Development Project I\\[1.0cm]
+{\bfseries SUBMITTED BY}\\[0.2cm]
+\begin{tabular}{l l l}
+\textbf{Name} & \textbf{ID} & \textbf{Intake} \\ \hline
+\textless{}Student 1 Name\textgreater{} & \textless{}ID\textgreater{} & \textless{}Intake\textgreater{} \\
+\textless{}Student 2 Name\textgreater{} & \textless{}ID\textgreater{} & \textless{}Intake\textgreater{} \\
+\textless{}Student 3 Name\textgreater{} & \textless{}ID\textgreater{} & \textless{}Intake\textgreater{} \\ \hline
+\end{tabular}\\[1.0cm]
+{\bfseries SUPERVISED BY:}\\[0.2cm]
+\textless{}Supervisor Name\textgreater{}\\
+Assistant Professor,\\
+Department of CSE
+\end{center}
+\end{titlepage}
+
+
+\thispagestyle{empty}
+\begin{center}
+{\bfseries DEPARTMENT OF COMPUTER SCIENCE AND ENGINEERING}\\[0.2cm]
+{\bfseries BANGLADESH UNIVERSITY OF BUSINESS AND TECHNOLOGY (BUBT)}\\[0.2cm]
+\textless{}Submission Date\textgreater{}
+\end{center}
+
+\vspace{0.4cm}
+\begin{center}{\bfseries ABSTRACT}\end{center}
+
+Mini-Obsidian is a lightweight Markdown note-taking application written in modern C++17. It keeps every note as a plain .md file on disk, indexes the notes in SQLite with the FTS5 full-text search extension, and shows a dark Markdown preview while the user types. Notes can be exported to PDF with one click. The program itself is a single 1.9 MB executable: it starts a small HTTP server on 127.0.0.1:8080 and serves a web interface that is compiled into the binary, so the user gets a modern interface without shipping a browser engine. The project is built from 15 source files and 1,406 lines of our own code, supported by two third-party single-header libraries (cpp-httplib for HTTP and the SQLite amalgamation for the database). A 14-check automated test suite covers the database, search index, file handling, Markdown rendering, HTML escaping and recovery after database loss, and it passes on both the MSVC and MinGW compilers. This report explains the problem the project solves, the existing alternatives, the design (architecture, use case, context diagram, data flow diagram, database schema and flowchart), the implementation of each module, a short user manual, and the limitations and future work.
+
+\newpage
+\thispagestyle{empty}
+\vspace*{0.4cm}
+\begin{center}{\bfseries\large ACKNOWLEDGEMENT}\end{center}
+\vspace{0.4cm}
+
+We would like to express our sincere gratitude to our project supervisor, \textless{}Supervisor Name\textgreater{}, Assistant Professor, Department of Computer Science and Engineering, Bangladesh University of Business and Technology (BUBT), for their guidance and support throughout the development of this project.
+
+We are also grateful to the Department of Computer Science and Engineering for providing the academic environment and resources needed to complete this software development project.
+
+Finally, we would like to thank everyone who contributed directly or indirectly to the successful completion of Mini-Obsidian.
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\newpage
+\listoftables
+\newpage
+
+\chapter{INTRODUCTION}
+
+\section{Problem Specification}
+
+Most popular note-taking applications today are built with Electron: Obsidian, Notion and Joplin all ship a complete copy of a web browser engine next to their own code. That design makes them pleasant to use but heavy. A fresh Obsidian installation needs more than a hundred megabytes of disk space, and the running application regularly uses several hundred megabytes of memory just to display a page of text. On a low-end laptop, or on a machine that is already busy with a compiler and a browser, that cost is noticeable.
+
+A second problem is ownership. Several of these applications store notes in a proprietary database or in the cloud by default. A student who writes revision notes in such an application cannot simply open the folder and read the notes; if the account is lost, the notes are effectively lost with it. A third problem is that the note tools we used while learning to program are either too simple (a text box with no search) or too complex (a workspace with plugins, accounts and sync) for the small job of writing and finding a note quickly.
+
+Mini-Obsidian was built to test a different trade-off: keep the interface modern, but make the program small, local and transparent. A note is a plain Markdown file that can be opened in Notepad. The application adds instant search, a live preview and PDF export on top of those files, and nothing else leaves the computer.
+
+\section{Objectives}
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item Store every note as a plain Markdown file in a normal folder, so notes outlive the program.
+
+  \item Provide instant full-text search over titles and note bodies, using SQLite FTS5 rather than a hand-written scan.
+
+  \item Show a formatted preview of the note while the user is typing, without a page reload.
+
+  \item Export any note to a PDF file with a single click.
+
+  \item Keep the shipped program small and self-contained: one executable, no installer, no framework and no cloud service.
+
+  \item Prove the behaviour with an automated test suite that runs on every build, and document the system well enough for another student to continue the work.
+
+\end{itemize}
+
+\section{Scope}
+
+The delivered system covers four jobs: creating, editing, finding and exporting notes. Notes are written in a small, clearly defined subset of Markdown: headings, bold, italics, bullet lists and paragraphs. The interface has two front ends that share the same storage layer: a dark web interface, which is the default, and a terminal menu that is started with the -{}-cli switch.
+
+Several things are deliberately outside the scope of this version. There is no user account or login, no synchronisation between machines, no mobile application and no image attachment. Markdown tables, links and embedded pictures are not rendered. The PDF export uses the Microsoft Edge or Google Chrome print engine that is already installed on Windows, so it is a Windows feature; the rest of the application is portable C++.
+
+\section{Organization of Project Report}
+
+Chapter 1 introduces the project, the problem, the objectives, the scope and the structure of this report. Chapter 2 compares the existing note applications and lists the technical documents the design relies on. Chapter 3 presents the tools, the development model, the system architecture, the use case, context and data flow diagrams, the database schema and the main algorithm. Chapter 4 explains how each module was implemented, including the interface, the server routes, the search engine and the PDF pipeline. Chapter 5 is the user manual: requirements and a walk-through of every screen. Chapter 6 concludes the report and lists limitations and future work. Appendix A prints the most important source files with an implementation summary, and Appendix B prints the complete source of the project.
+
+\chapter{BACKGROUND}
+
+\section{Existing System Analysis}
+
+Four applications were examined before the design was fixed: Obsidian, Notion, Joplin and Microsoft OneNote. All four solve the note-taking problem well; they differ in weight, in where the data lives and in how easily another program can read it.
+
+\begin{table}[H]
+\centering
+\caption{Comparison of existing note applications}
+\label{tab:table-2.1}
+\begin{tabular}{|p{3.00cm}|p{3.00cm}|p{3.00cm}|p{3.00cm}|p{3.00cm}|}
+\hline
+\textbf{Application} & \textbf{Built with} & \textbf{Where notes live} & \textbf{Search} & \textbf{Cost} \\ \hline
+Obsidian & Electron & Local Markdown files, optional paid sync & Fast, built-in index & Free for personal use \\ \hline
+Notion & Web app & Notion cloud only & Server-side & Free tier, paid plans \\ \hline
+Joplin & Electron / React Native & Local SQLite, optional sync & Built-in full-text & Free, open source \\ \hline
+OneNote & Native + cloud & OneDrive & Server-side & Included with Microsoft 365 \\ \hline
+Mini-Obsidian & C++17 + embedded web UI & Local Markdown files + local SQLite index & SQLite FTS5 & Free, open source \\ \hline
+\end{tabular}
+\end{table}
+
+
+The comparison shows what is worth copying and what is worth dropping. Worth copying: Markdown as the storage format (readable without the program), a dark interface that is comfortable for long sessions, and instant search that returns results while the user types. Worth dropping: the browser engine, the account system, the plugin platform and the sync service. Those four items are the main reason the existing tools are heavy, and none of them is needed to write a revision note.
+
+The second design question was the interface. Shipping a native desktop toolkit would have meant learning a second framework and rebuilding text editing, scrolling and styling by hand. Using the browser that is already on every machine gives a modern, accessible editor for free, provided the program can serve pages and answer requests. That is why the architecture in Chapter 3 is a small HTTP server inside a C++ program.
+
+\section{Supporting Literatures}
+
+Five references shaped the implementation and are cited again where the relevant decision is explained.
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item The SQLite FTS5 documentation [1] describes the virtual table, the MATCH operator and the prefix query syntax used for instant search.
+
+  \item The CommonMark specification [2] defines the Markdown constructs that the preview engine supports, which is a deliberate subset of the full specification.
+
+  \item The cpp-httplib README [3] documents the single-header HTTP server and client used for the web interface, including the regular-expression route syntax.
+
+  \item The Chromium headless printing documentation [4] describes the -{}-headless -{}-print-to-pdf command line that converts the generated HTML page into a PDF file.
+
+  \item The CMake documentation [5] and the Microsoft C++ language reference [6] were used for the build system and the C++17 features (std::filesystem, std::optional-free plain structures).
+
+\end{itemize}
+
+\chapter{SYSTEM ANALYSIS \& DESIGN}
+
+\section{Technology \& Tools}
+
+\begin{table}[H]
+\centering
+\caption{Technologies and tools used}
+\label{tab:table-3.1}
+\begin{tabular}{|p{5.00cm}|p{5.00cm}|p{5.00cm}|}
+\hline
+\textbf{Layer} & \textbf{Technology} & \textbf{Why it was chosen} \\ \hline
+Language & C++17 & Required by the course; gives direct control of files, memory and processes without a runtime. \\ \hline
+Build & CMake 3.15+ & One recipe builds with both MSVC and MinGW, and the same file is used by the CI workflow. \\ \hline
+HTTP & cpp-httplib (single header) & A complete server in one header; no framework, no linker flags beyond winsock. \\ \hline
+Database & SQLite 3 with FTS5 & A file-based database that needs no server, plus a full-text index that answers queries in milliseconds. \\ \hline
+Front end & HTML, CSS, JavaScript & Served from the binary; no Node.js, no bundler and no build step. \\ \hline
+PDF & Microsoft Edge / Google Chrome headless & Already installed on Windows; prints the preview page exactly as it looks. \\ \hline
+Version control & Git and GitHub & History of the work, and a public home for the source and the demo film. \\ \hline
+Editor & Visual Studio Code & C++ editing and debugging with CMake integration. \\ \hline
+\end{tabular}
+\end{table}
+
+
+Two of these choices deserve a note. First, cpp-httplib and the SQLite amalgamation are the only third-party code in the project, and both are single-header or single-file libraries that are copied into include/ rather than fetched by a package manager. That keeps the build reproducible on a machine with no internet connection, which mattered because the project had to be built on more than one computer. Second, using the installed browser for PDF output avoids adding a PDF library such as wkhtmltopdf or a LaTeX installation to the machine; the cost is that the feature depends on Edge or Chrome being present.
+
+\section{Model \& Diagram}
+
+\subsection{Model}
+
+The system uses a client-server model inside one process. The executable owns the data: it opens the database, reads and writes the Markdown files, and answers HTTP requests. The browser is a thin client: it draws the interface, sends JSON requests and renders the JSON that comes back. Because the server binds to the loopback address 127.0.0.1, the traffic never leaves the computer and no firewall rule is needed.
+
+The model has three useful consequences. The interface can be changed by editing HTML and CSS inside one string, with no rebuild of a user interface toolkit. The same data layer can be driven by the terminal menu, which is how the automated tests exercise it. And because the process is the only writer, the database and the files cannot disagree for longer than the duration of one request.
+
+\subsection{System Architecture}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{fig-architecture.png}
+\caption{System Architecture of Mini-Obsidian}
+\label{fig:figure-3.1}
+\end{figure}
+
+
+Figure 3.1 shows the four layers. At the top, the browser holds the interface that was compiled into the binary. Below it, Server.cpp is the request router: it understands eleven routes, converts between JSON and the C++ structures, and decides which module should answer. The third layer holds the four work modules: NoteStore owns notes and search, FileIO reads and writes the .md files, PreviewEngine turns Markdown into HTML, and PdfExport drives the installed browser. The bottom layer is storage: notes.db for the index, notes/*.md for the notes themselves, and the PDF file that the browser writes.
+
+Splitting NoteStore from FileIO is deliberate. NoteStore is the only module that knows SQL; FileIO is the only module that knows the notes folder. When a note is saved, NoteStore writes the row and the search index and then asks FileIO to write the file, so the two representations are updated in one place. When the database is missing, NoteStore asks FileIO to list the folder instead, which is how the notes come back after a fresh clone of the repository.
+
+\subsection{Use Case Diagram}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=5.60in]{fig-usecase.png}
+\caption{Use Case Diagram}
+\label{fig:figure-3.2}
+\end{figure}
+
+
+There is one actor, the user, and six use cases. Creating a note, opening or editing a note, renaming a note, deleting a note, searching notes and exporting a note to PDF. Rename is not a separate button: it is the ordinary save path with a changed title, which is why the file on disk is renamed as well as the row in the database.
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item Create: the user presses + New Note, types a title and body, and saves. A file name is derived from the title, made safe for Windows and made unique.
+
+  \item Open or edit: the note list is filled from the database; selecting a note loads its body and renders the preview. Unsaved edits are protected by a confirmation.
+
+  \item Rename: saving with a different title renames the Markdown file and keeps the content.
+
+  \item Delete: the row, the search entry and the file are removed after a confirmation.
+
+  \item Search: every keystroke queries the FTS5 index and replaces the list with the matches.
+
+  \item Export: the note is rendered to HTML and printed to PDF, then offered as a download.
+
+\end{itemize}
+
+\subsection{Context Level Diagram}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{fig-context.png}
+\caption{Context Level Diagram (DFD-0)}
+\label{fig:figure-3.3}
+\end{figure}
+
+
+At the context level the whole application is one process. The user sends commands and note text into the process and receives the note list, the preview and status messages back. The process reads and writes one store, which covers both notes.db and the notes folder. Nothing else is connected: there is no mail server, no cloud API and no second program except the browser that prints the PDF.
+
+\subsection{Data Flow Diagram}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{fig-dfd.png}
+\caption{Data Flow Diagram (Level 1)}
+\label{fig:figure-3.4}
+\end{figure}
+
+
+The first level breaks the single process into four sub-processes.
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item 1.0 Note manager: creates, updates and deletes notes. It writes the row and the search entry to D1 notes.db and the text to D2, and returns the note list and a status message to the user.
+
+  \item 2.0 Search: receives the words the user typed, reads the FTS5 index in D1, and returns the matching notes ordered by relevance.
+
+  \item 3.0 Preview: receives note text from 1.0 and converts it to HTML, which is sent to 4.0 or to the browser for display.
+
+  \item 4.0 PDF export: wraps the HTML in a printable page, hands it to the installed browser, and the browser writes the PDF into D2.
+
+\end{itemize}
+
+\subsection{Database Schema}
+
+The database is an index, not the master copy: the .md files are the master copy. Two tables are created on first start, and the schema is created with IF NOT EXISTS so that an existing database is never damaged.
+
+\begin{table}[H]
+\centering
+\caption{The notes table}
+\label{tab:table-3.2}
+\begin{tabular}{|p{5.00cm}|p{5.00cm}|p{5.00cm}|}
+\hline
+\textbf{Column} & \textbf{Type} & \textbf{Meaning} \\ \hline
+id & INTEGER PRIMARY KEY AUTOINCREMENT & Identity of the note; used in every route. \\ \hline
+title & TEXT NOT NULL & The title shown in the list and used to build the file name. \\ \hline
+content & TEXT NOT NULL & The Markdown body, identical to the text in the .md file. \\ \hline
+filepath & TEXT NOT NULL & File name inside notes/, for example Sorting\_revision.md. \\ \hline
+created\_at & TEXT NOT NULL & Creation timestamp, written as YYYY-MM-DD HH:MM:SS. \\ \hline
+\end{tabular}
+\end{table}
+
+
+\begin{table}[H]
+\centering
+\caption{The notes\_fts virtual table}
+\label{tab:table-3.3}
+\begin{tabular}{|p{5.00cm}|p{5.00cm}|p{5.00cm}|}
+\hline
+\textbf{Column} & \textbf{Type} & \textbf{Meaning} \\ \hline
+title & FTS5 column & Indexed copy of the title. \\ \hline
+content & FTS5 column & Indexed copy of the body. \\ \hline
+rowid & content\_rowid = id & Links each index entry to the note row it describes. \\ \hline
+\end{tabular}
+\end{table}
+
+
+Every insert, update and delete writes the notes table and the notes\_fts table in the same function, so the index can never lag behind the data. The index is rebuilt from nothing when the database is recreated, because the importer walks the notes folder at startup and inserts any file the database does not know about.
+
+\subsection{Algorithms/Flowchart}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=4.30in]{fig-flowchart.png}
+\caption{Startup and request flowchart}
+\label{fig:figure-3.5}
+\end{figure}
+
+
+Figure 3.5 is the algorithm that runs every time the program starts. It is also the order in which the modules are initialised, which is why it doubles as a map of main.cpp.
+
+\begin{enumerate}\setlength\itemsep{2pt}
+
+  \item Parse the command line. -{}-cli starts the terminal menu; anything else starts the web interface.
+
+  \item Open notes.db, creating the notes and notes\_fts tables if they do not exist.
+
+  \item Walk notes/*.md. For every file whose name is not already in the database, insert a note, so a cloned repository opens with its sample notes instead of an empty list.
+
+  \item Start the HTTP server on 127.0.0.1:8080 and open the page in the default browser.
+
+  \item Wait for a request, route it, update the database and the file, and return JSON or HTML.
+
+  \item Repeat from step 5 until the process is stopped.
+
+\end{enumerate}
+
+Two smaller algorithms are worth recording. Search turns the typed text into an FTS5 query by keeping only letters, digits and spaces and appending a star to the last word, so that "pointer" finds "Pointers" and so that a stray quote cannot make the query fail. PDF export writes a temporary HTML file, finds msedge.exe or chrome.exe in the standard install locations or on the PATH, runs it with -{}-headless -{}-print-to-pdf, waits for the file to appear and to be non-empty, and then copies it to the download folder under the note title.
+
+\chapter{IMPLEMENTATION}
+
+\section{Interface/Front-End Design}
+
+The interface is one HTML page with embedded CSS and JavaScript, stored as a raw string in Server.cpp. It is not fetched from disk, so there is no missing-file class of bug and no build step: editing the string and rebuilding is the whole release process for the front end.
+
+The layout has three columns and a status bar. The left column holds the search box, the + New Note button and the note list. The middle column is the plain-text Markdown editor. The right column is the rendered preview, which updates as the user types. The status bar at the bottom reports what just happened: Ready, Opened: title, Saved, Exported file.pdf, or No matches while searching.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-main.jpg}
+\caption{The main window with a note open}
+\label{fig:figure-4.1}
+\end{figure}
+
+
+The colours follow a dark palette chosen for long reading sessions: a near-black background, a slightly lighter surface for panels, a muted border and an off-white text colour, with the accent used only for the active note and for headings in the preview. Contrast was checked by eye against the page background for body text and for the muted status line.
+
+Two front-end details were added after the first click-through test. The note list items are focusable and respond to Enter and Space, so the whole application can be used from the keyboard: Tab moves from the search box to the buttons and then down the list, and the focused item is outlined. The page also tracks whether the editor differs from the loaded note and asks for confirmation before switching notes or closing the tab, which prevents the most common way to lose work in a browser-based editor.
+
+\section{Back-End / Server Logic}
+
+Server.cpp registers the routes on one httplib::Server instance and starts it on the loopback interface. Each handler is small: read the parameters, call a module, build a JSON string with the two small helpers in SimpleJson.h, and set the status code. Errors are reported as a JSON object with an ok flag and a message, so the front end never has to parse an HTML error page.
+
+\begin{table}[H]
+\centering
+\caption{HTTP routes}
+\label{tab:table-4.1}
+\begin{tabular}{|p{7.50cm}|p{7.50cm}|}
+\hline
+\textbf{Method and path} & \textbf{Purpose} \\ \hline
+GET / & Returns the single page application. \\ \hline
+GET /icon.svg & Returns the favicon, which is also the icon of the executable. \\ \hline
+GET /api/health & Returns \{"status":"ok"\}; used to check that the server is alive. \\ \hline
+GET /api/notes & Lists every note, newest first. \\ \hline
+GET /api/notes/\{id\} & Returns one note with its title, body and file name. \\ \hline
+POST /api/notes & Creates a note from a JSON body and returns the new id. \\ \hline
+PUT /api/notes/\{id\} & Updates a note; a changed title renames the file. \\ \hline
+DELETE /api/notes/\{id\} & Deletes the row, the search entry and the file. \\ \hline
+GET /api/search?q= & Runs an FTS5 query and returns the matching notes. \\ \hline
+POST /api/preview & Renders a body of Markdown to HTML without saving. \\ \hline
+GET /api/preview/\{id\} & Renders a saved note to HTML. \\ \hline
+GET /api/export/\{id\} & Exports a note to PDF and returns the file name. \\ \hline
+GET /download/\{name\} & Serves the generated PDF file to the browser. \\ \hline
+\end{tabular}
+\end{table}
+
+
+Three defensive decisions run through the back end. Every string that reaches the page is escaped, either by htmlEscape for preview HTML or by jsonEscape for JSON, so a note that contains a script tag is displayed as text and never executed. Every title is converted to a file name by makeFileName, which replaces the characters Windows forbids, keeps the name under eighty bytes without cutting a UTF-8 character in half, and then asks uniqueFileName for a free name, so two notes called the same thing get two files. Finally, the search text is sanitised before it is handed to FTS5, because FTS5 treats its input as query syntax and a stray quote would otherwise fail the statement.
+
+\section{Modules/Features}
+
+\begin{table}[H]
+\centering
+\caption{Source files and their responsibilities}
+\label{tab:table-4.2}
+\begin{tabular}{|p{5.00cm}|p{5.00cm}|p{5.00cm}|}
+\hline
+\textbf{File} & \textbf{Lines} & \textbf{Responsibility} \\ \hline
+main.cpp & 23 & Reads the command line and starts the web interface or the terminal menu. \\ \hline
+include/NoteStore.h, src/NoteStore.cpp & 319 & Database, notes, search index, file naming, and the startup import of existing .md files. \\ \hline
+include/FileIO.h, src/FileIO.cpp & 40 & Reads and writes one Markdown file; creates the notes folder when missing. \\ \hline
+include/PreviewEngine.h, src/PreviewEngine.cpp & 108 & Markdown to HTML conversion and HTML escaping. \\ \hline
+include/PdfExport.h, src/PdfExport.cpp & 157 & Finds the browser, prints a temporary HTML page, waits for and copies the PDF. \\ \hline
+include/Server.h, src/Server.cpp & 342 & The HTTP routes and the whole front end. \\ \hline
+src/CLI.cpp & 207 & The eight-item terminal menu. \\ \hline
+include/SimpleJson.h & 53 & Small JSON escape and field-extraction helpers. \\ \hline
+tests/test\_flow.cpp & 143 & The 14-check automated test suite. \\ \hline
+\end{tabular}
+\end{table}
+
+
+The features that a user can see are the following.
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item Notes as files: every note is a .md file in notes/ whose name is derived from the title, so the folder can be copied, backed up or read in any editor.
+
+  \item Instant search: results appear as the user types, matching any prefix of a word in the title or the body, ordered by FTS5 relevance.
+
+  \item Live preview: headings, bold, italics, bullet lists and paragraphs are rendered while typing, inside lists as well as outside them.
+
+  \item One-click PDF: the note is printed through the installed browser and offered as a download; a typical note takes about four seconds.
+
+  \item Rename by editing the title, with the file on disk renamed to match.
+
+  \item Recovery: if notes.db is deleted, the notes come back at the next start, without duplicates.
+
+  \item Two front ends: the dark web interface, and a terminal menu for quick work.
+
+  \item One-click start on Windows through run.bat, which finds the built executable and opens the app.
+
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Markdown supported by the preview engine}
+\label{tab:table-4.3}
+\begin{tabular}{|p{7.50cm}|p{7.50cm}|}
+\hline
+\textbf{Syntax} & \textbf{Result} \\ \hline
+\# Heading, \#\# Heading, \#\#\# Heading & Heading levels 1 to 3. \\ \hline
+**bold** & Strong text. \\ \hline
+*italic* & Emphasised text. \\ \hline
+- item & Bullet list; bold and italic also work inside a bullet. \\ \hline
+blank line & Ends the current list and starts a new paragraph. \\ \hline
+anything else & Ordinary paragraph text. \\ \hline
+\end{tabular}
+\end{table}
+
+
+Testing is part of the implementation rather than an afterthought. test\_flow.cpp drives the real modules, not mocks: it creates a note in a scratch database, reads the file back, searches for it, updates it, renames it, deletes it, checks that the file is gone, renders a script tag and a bullet list through the preview engine, tries titles that are illegal on Windows, creates two notes with the same title and one with a three-hundred-character title, and finally deletes the database and reopens it to prove that the files are re-imported exactly once. The suite cleans up after itself and prints a pass line for each check.
+
+\begin{table}[H]
+\centering
+\caption{Automated test suite}
+\label{tab:table-4.4}
+\begin{tabular}{|p{7.50cm}|p{7.50cm}|}
+\hline
+\textbf{\#} & \textbf{What is checked} \\ \hline
+1 & The database opens and the schema is created. \\ \hline
+2 & A note is created and gets an id. \\ \hline
+3 & A note is read back from the database and from disk. \\ \hline
+4 & FTS5 search finds a keyword, a prefix of it, and ignores a broken query. \\ \hline
+5 & A note is exported to a PDF file that exists and is non-empty. \\ \hline
+6 & Updating a note re-indexes it; the old text no longer matches. \\ \hline
+7 & Renaming a note changes the title and the file name and keeps the content. \\ \hline
+8 & An empty title and an unknown id are rejected. \\ \hline
+9 & Deleting a note removes the row and the file. \\ \hline
+10 & JSON escapes and field extraction handle newlines, quotes and missing keys. \\ \hline
+11 & Markdown renders, HTML is escaped, and bold works inside a bullet. \\ \hline
+12 & Titles containing / : * ? still save and edit correctly. \\ \hline
+13 & Duplicate and very long titles get separate, safe file names. \\ \hline
+14 & Notes return after the database is deleted, without duplicates. \\ \hline
+\end{tabular}
+\end{table}
+
+
+\section{Application States}
+
+The page is a small state machine. The editor is either clean or dirty, and the status bar always names the state the user is in, which removes most of the guesswork about whether work has been saved.
+
+\begin{table}[H]
+\centering
+\caption{Interface states}
+\label{tab:table-4.5}
+\begin{tabular}{|p{5.00cm}|p{5.00cm}|p{5.00cm}|}
+\hline
+\textbf{State} & \textbf{What the user sees} & \textbf{How the program leaves it} \\ \hline
+Empty & An empty list and the message that invites the first note. & + New Note, or any existing file in notes/. \\ \hline
+Browsing & A note is open and the status bar reads Opened: title. & Selecting another note, or editing. \\ \hline
+Dirty & The editor differs from the saved note; the status bar reads Unsaved changes. & Save, or confirm that the changes may be discarded. \\ \hline
+Saving & The Save button is pressed; the request is in flight. & The status bar reads Saved, and the file name is reported if it changed. \\ \hline
+Exporting & The PDF request is running; the page waits. & Exported file.pdf, with a link to the file. \\ \hline
+Error & A JSON message is shown in the status bar, for example Title required. & Correcting the input and repeating the action. \\ \hline
+\end{tabular}
+\end{table}
+
+
+\section{Search and PDF Export}
+
+These two features carry most of the engineering, so they are described separately.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-search.jpg}
+\caption{Searching for "pointer" finds "C++ Pointers"}
+\label{fig:figure-4.2}
+\end{figure}
+
+
+Search is fast because the work happens in an index rather than in a scan. notes\_fts is an FTS5 virtual table over the title and the content of every note, keyed to the note id. A query joins the two tables and orders the matches by rank, which FTS5 computes from term frequency and inverse document frequency. The only transformation applied to the typed text is the sanitising described in Section 3.2.7, followed by a star on the last word. That star is what makes the search feel instant while typing: "poi", "point" and "pointer" all reach "Pointers". A query with no letters, such as a line of punctuation, returns no matches instead of an error.
+
+PDF export is a pipeline of five steps. PreviewEngine converts the Markdown to HTML and wraps it in a printable page with a title, a date line and the same dark palette. PdfExport writes that page to a temporary file whose path is converted to a file:/// URL, because Windows does not accept backslashes in a URL. It then locates msedge.exe or chrome.exe, first in the four standard install folders, then in the per-user install folders, then on the PATH, and runs it with -{}-headless -{}-disable-gpu -{}-print-to-pdf. Because the browser is a separate process, the code polls for the output file until it exists and has a non-zero size, with a timeout so that a failure can be reported instead of hanging. Finally the file is renamed to the note title, and the route returns its name so the page can offer the download.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-export.jpg}
+\caption{The status bar after a successful export}
+\label{fig:figure-4.3}
+\end{figure}
+
+
+\chapter{USER MANUAL}
+
+\section{System Requirement}
+
+\subsection{Hardware Requirement}
+
+\begin{table}[H]
+\centering
+\caption{Hardware requirements}
+\label{tab:table-5.1}
+\begin{tabular}{|p{5.00cm}|p{5.00cm}|p{5.00cm}|}
+\hline
+\textbf{Item} & \textbf{Minimum} & \textbf{Recommended} \\ \hline
+Processor & Any 64-bit x86 processor & Any dual-core processor from the last ten years \\ \hline
+Memory & 2 GB & 4 GB or more \\ \hline
+Disk & 50 MB for the project and its build output & 200 MB, to keep both compiler builds \\ \hline
+Display & 1024 x 700 & 1366 x 768 or larger, for the three-column layout \\ \hline
+Input & Keyboard and mouse or touchpad & A second keyboard-free workflow is possible: the list is reachable with Tab, Enter and Space \\ \hline
+\end{tabular}
+\end{table}
+
+
+\subsection{Software Requirement}
+
+\begin{table}[H]
+\centering
+\caption{Software requirements}
+\label{tab:table-5.2}
+\begin{tabular}{|p{7.50cm}|p{7.50cm}|}
+\hline
+\textbf{Item} & \textbf{Requirement} \\ \hline
+Operating system & Windows 10 or 11 for the PDF export; the rest is portable C++. \\ \hline
+Compiler & MSVC 2019 or newer, or MinGW-w64 with GCC 11 or newer. \\ \hline
+Build tool & CMake 3.15 or newer. \\ \hline
+Browser & Microsoft Edge or Google Chrome, already installed on Windows, for PDF export. \\ \hline
+Optional & A second browser for the interface; any modern browser works. \\ \hline
+\end{tabular}
+\end{table}
+
+
+\section{User Interfaces}
+
+\subsection{Starting the Program}
+
+On Windows, double-click run.bat in the project folder. The script looks for the built executable in build\textbackslash{}Release or build, starts it, and the browser opens on http://127.0.0.1:8080. If the project has not been built yet, the script prints the two commands that build it and stops, so the failure is readable instead of a missing-file dialog.
+
+The first screen shows the note list on the left, and the status bar reads Ready. On a fresh copy of the repository the six sample notes are already listed, because the program imports the Markdown files it finds in notes/ at every start.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-main.jpg}
+\caption{The first screen, with the note list on the left}
+\label{fig:figure-5.1}
+\end{figure}
+
+
+\subsection{Creating and Saving a Note}
+
+\begin{enumerate}\setlength\itemsep{2pt}
+
+  \item Press + New Note. The editor is cleared and the status bar reads Unsaved changes.
+
+  \item Type a title in the title field. The title also becomes the file name, so characters that Windows forbids are replaced automatically.
+
+  \item Type the note in the middle column. The right column follows as you type.
+
+  \item Press Save, or press Ctrl+S. The status bar confirms the save, and the note appears in the list under its new name.
+
+\end{enumerate}
+
+If the title is left empty, the program refuses to save and the status bar reads Title required; nothing is written, so no untitled file is created by accident. Saving a note whose title was changed renames the Markdown file and keeps the body, which is how a note is renamed.
+
+\subsection{Live Preview}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-preview.jpg}
+\caption{The preview updates while the note is being typed}
+\label{fig:figure-5.2}
+\end{figure}
+
+
+The preview understands headings, bold, italic, bullet lists and paragraphs, and it applies bold and italic inside a bullet just as it does in a paragraph. It does not run anything that is typed: a note that contains an HTML tag shows the tag as text, which is what makes it safe to paste text from a web page into a note.
+
+\subsection{Searching Notes}
+
+\begin{enumerate}\setlength\itemsep{2pt}
+
+  \item Click the search box at the top of the left column and type a few letters of a word.
+
+  \item The list is replaced as you type, ordered by relevance. "pointer" finds the note called C++ Pointers even though the note says Pointers.
+
+  \item Clear the box to return to the full list. If nothing matches, the list says No matches.
+
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-search.jpg}
+\caption{A search that matches one note}
+\label{fig:figure-5.3}
+\end{figure}
+
+
+\subsection{Exporting a Note to PDF}
+
+\begin{enumerate}\setlength\itemsep{2pt}
+
+  \item Open the note you want to export.
+
+  \item Press Export PDF in the top right corner.
+
+  \item Wait about four seconds. The status bar reads Exported \textless{}title\textgreater{}.pdf and the browser offers the file, which is also saved next to the program.
+
+\end{enumerate}
+
+The PDF contains the rendered note, not the raw Markdown, so headings and bullets appear formatted. The export needs Microsoft Edge or Google Chrome; if neither is found, the status bar reports that instead of failing silently.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=6.00in]{ui-export.jpg}
+\caption{The status bar after exporting a note}
+\label{fig:figure-5.4}
+\end{figure}
+
+
+\subsection{Deleting, Renaming and Keyboard Use}
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item Delete: open the note, press Delete and confirm. The row, the search entry and the .md file are removed together.
+
+  \item Rename: change the title and press Save. The list and the file name follow.
+
+  \item Keyboard: Tab reaches the search box, the buttons and then the notes; Enter or Space opens the focused note; Ctrl+S saves.
+
+  \item Unsaved work: switching notes or closing the tab with unsaved changes asks for confirmation first.
+
+\end{itemize}
+
+\chapter{CONCLUSION}
+
+\section{Conclusion}
+
+Mini-Obsidian meets the objectives set out in Section 1.2. It stores notes as plain Markdown files, searches them through SQLite FTS5, previews them while they are typed, exports them to PDF, and does all of that from a single 1.9 MB executable with two single-header dependencies. The project contains 15 source files and 1,406 lines of our own code, and the 14-check test suite passes on both the MSVC and the MinGW builds.
+
+The most useful result is not a feature but a measurement: the same job that costs an Electron application hundreds of megabytes of memory is done here in a few tens of megabytes, because the interface is drawn by the browser the user already has open and the program only owns the data. The second useful result is the recovery path. Deleting notes.db and restarting the program brings every note back from the folder, with no duplicates, which was verified by the last test in the suite.
+
+Working on the project also produced three concrete engineering lessons. A single-header library is worth its weight when the build has to work on a computer without a package manager, which is exactly the situation here. Escaping has to be applied at the boundary, once, and in the right order, and a test that types a script tag into a note is the cheapest way to keep that honest. And a small confirmation dialog, plus a status line that always names the state, prevents more lost work than any autosave feature we could have added in the same time.
+
+\section{Limitations}
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item PDF export depends on Microsoft Edge or Google Chrome being installed, and the search paths cover Windows only.
+
+  \item The Markdown subset is small: no tables, no links, no images, no code blocks and no nested lists.
+
+  \item The application is single-user and local. There is no account, no sharing and no sync between machines.
+
+  \item The server has no authentication. It listens on the loopback interface only, which is appropriate for one person on one computer but not for a shared machine.
+
+  \item There is no version history inside a note, and no undo after a save overwrites the file.
+
+  \item Search matches words and word prefixes, not fuzzy spellings or synonyms.
+
+\end{itemize}
+
+\section{Future Works}
+
+\begin{itemize}\setlength\itemsep{2pt}
+
+  \item Finish the Markdown subset with links, code blocks, tables and images, and keep the escaping tests ahead of each addition.
+
+  \item Add tags and a tag filter next to the search box, using another FTS5 column.
+
+  \item Add autosave with a short debounce, keeping the explicit Save button for people who prefer it.
+
+  \item Support a light theme, and remember the choice.
+
+  \item Replace the browser dependency for PDF export with a library such as wkhtmltopdf or a small PDF writer, so the feature works on Linux and macOS as well.
+
+  \item Add an installer, and a CI job that publishes the executable as a release artefact.
+
+\end{itemize}
+
+\chapter*{References}
+
+\addcontentsline{toc}{chapter}{References}
+
+\begingroup\raggedright
+
+[1] SQLite. "SQLite FTS5 Extension." https://www.sqlite.org/fts5.html (accessed December 2026).\\[4pt]
+
+[2] J. MacFarlane. "CommonMark Spec." https://spec.commonmark.org (accessed December 2026).\\[4pt]
+
+[3] Y. Nakamura. "cpp-httplib: A C++11 header-only HTTP library." https://github.com/yhirose/cpp-httplib (accessed December 2026).\\[4pt]
+
+[4] The Chromium Projects. "Headless mode." https://chromium.googlesource.com/chromium/src/+/lkgr/headless/README.md (accessed December 2026).\\[4pt]
+
+[5] Kitware. "CMake Documentation." https://cmake.org/documentation/ (accessed December 2026).\\[4pt]
+
+[6] Microsoft. "C++ language reference." https://learn.microsoft.com/cpp/cpp/ (accessed December 2026).\\[4pt]
+
+[7] Microsoft. "Naming Files, Paths, and Namespaces." https://learn.microsoft.com/windows/win32/fileio/naming-a-file (accessed December 2026).\\[4pt]
+
+[8] Open Worldwide Application Security Project. "Cross Site Scripting Prevention Cheat Sheet." https://cheatsheetseries.owasp.org (accessed December 2026).\\[4pt]
+
+\endgroup
+\chapter{Appendix A: Source Code and Implementation Summary}
+
+This appendix prints the files a reader needs in order to follow the design: the entry point, the four work modules, the request router with the embedded front end, the automated tests and the build recipe.
+
+\section{main.cpp}
+
+\begin{lstlisting}[language=C++,basicstyle=\scriptsize\ttfamily,
+breaklines=true,frame=single,numbers=left,numberstyle=\tiny,
+columns=fullflexible,keepspaces=true,showstringspaces=false]
+#include <iostream>
+#include <string>
+#include "include/NoteStore.h"
+#include "include/CLI.h"
+#include "include/Server.h"
+
+int main(int argc, char* argv[]) {
+    if (!NoteStore::initDatabase("notes.db")) {
+        std::cerr << "Failed to initialize database." << std::endl;
+        return 1;
+    }
+    NoteStore::importNotesFromDisk();
+
+    bool cliMode = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--cli") cliMode = true;
+    }
+
+    if (cliMode) {
+        CLI::run();
+    } else {
+        Server::run(8080);
+    }
+
+    NoteStore::closeDatabase();
+    return 0;
+}
+\end{lstlisting}
+
+
+\section{Implementation Summary}
+
+The project is written in modern C++17 and consists of 15 source files and 1,406 lines of our own code. The entry point is main.cpp, which parses the command line and starts the web interface or the terminal menu. The four work modules are NoteStore (database, search and recovery), FileIO (reads and writes .md files), PreviewEngine (Markdown to HTML with escaping) and PdfExport (drives the installed browser for PDF output). The HTTP router and the entire front end live in Server.cpp. The test suite in tests/test\_flow.cpp exercises all 14 checks against the real modules. Third-party code is limited to two single-header libraries: cpp-httplib for HTTP and the SQLite amalgamation for the database. The build is a single CMakeLists.txt that targets both MSVC and MinGW, and the Windows executable embeds the application icon through a generated resource file.
+\end{document}

@@ -100,6 +100,7 @@ def cover():
 \begin{{titlepage}}
 \setlength{{\parindent}}{{0pt}}
 \vspace*{{0.5cm}}
+\begin{{center}}
 A project\\[0.3cm]
 {{\large\bfseries {tex(C.TITLE)}}}\\[0.6cm]
 {tex(C.COURSE)}\\[1.0cm]
@@ -112,6 +113,7 @@ A project\\[0.3cm]
 {tex(C.SUPERVISOR)}\\
 Assistant Professor,\\
 Department of CSE
+\end{{center}}
 \end{{titlepage}}
 """
 
