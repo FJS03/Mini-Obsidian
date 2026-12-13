@@ -11,7 +11,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus&amp;logoColor=white" alt="C++17">
-  <img src="https://img.shields.io/badge/tests-14%20passing-2ea44f" alt="14 tests passing">
+  <img src="https://img.shields.io/badge/tests-16%20passing-2ea44f" alt="16 tests passing">
   <img src="https://img.shields.io/badge/platform-Windows-0078D6" alt="Windows">
 </p>
 

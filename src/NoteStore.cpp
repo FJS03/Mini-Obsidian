@@ -8,6 +8,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <regex>
 
 static sqlite3* g_db = nullptr;
 
@@ -69,6 +70,22 @@ static bool filePathTaken(const std::string& filePath, int excludeId) {
     return taken;
 }
 
+// Forward declaration.
+static void refreshLinksForTitle(const std::string& title);
+
+// Extracts the text inside [[...]] wiki links (e.g. "[[A]]" -> "A").
+static std::vector<std::string> extractWikiLinkTitles(const std::string& content) {
+    std::vector<std::string> titles;
+    std::regex re("\\[\\[([^\\]]+)\\]\\]");
+    std::smatch m;
+    std::string s = content;
+    while (std::regex_search(s, m, re)) {
+        titles.push_back(m[1].str());
+        s = m.suffix().str();
+    }
+    return titles;
+}
+
 // Two notes may share a title, so the second one gets "title-2.md".
 static std::string uniqueFileName(const std::string& title, int excludeId) {
     std::string candidate = makeFileName(title);
@@ -104,6 +121,9 @@ static int insertNoteRow(const std::string& title, const std::string& content,
         sqlite3_finalize(stmt);
     }
 
+    // Persist wiki-style links.
+    NoteStore::storeLinks(noteId, content);
+
     return noteId;
 }
 
@@ -127,6 +147,17 @@ bool NoteStore::initDatabase(const std::string& dbPath) {
         ");";
     sqlite3_exec(g_db, createFtsSQL, nullptr, nullptr, nullptr);
 
+    // Directed links between notes: from_id -> to_id.
+    const char* createLinksSQL =
+        "CREATE TABLE IF NOT EXISTS note_links ("
+        "from_id INTEGER NOT NULL,"
+        "to_id INTEGER NOT NULL,"
+        "PRIMARY KEY (from_id, to_id)"
+        ");";
+    sqlite3_exec(g_db, createLinksSQL, nullptr, nullptr, nullptr);
+
+    sqlite3_exec(g_db, "PRAGMA foreign_keys = ON;", nullptr, nullptr, nullptr);
+
     return true;
 }
 
@@ -136,7 +167,10 @@ int NoteStore::createNote(const std::string& title, const std::string& content) 
     std::string filePath = uniqueFileName(title, -1);
     if (!FileIO::saveNote(filePath, content)) return -1;
 
-    return insertNoteRow(title, content, filePath, getCurrentTime());
+    int noteId = insertNoteRow(title, content, filePath, getCurrentTime());
+    // Resolve any notes that were linking to this title before it existed.
+    if (noteId > 0) refreshLinksForTitle(title);
+    return noteId;
 }
 
 // Rebuilds the note list from notes/*.md. The database is gitignored, so a fresh
@@ -157,6 +191,11 @@ void NoteStore::importNotesFromDisk() {
         std::string title = entry.path().stem().string();
         std::replace(title.begin(), title.end(), '_', ' ');
         insertNoteRow(title, FileIO::readNote(filePath), filePath, getCurrentTime());
+    }
+
+    // Re-store links now that all notes are imported (resolves forward links).
+    for (const auto& n : listAllNotes()) {
+        storeLinks(n.id, n.content);
     }
 }
 
@@ -269,6 +308,15 @@ bool NoteStore::deleteNote(int id) {
         sqlite3_finalize(stmt);
     }
 
+    // Remove any links involving this note.
+    const char* linkSql = "DELETE FROM note_links WHERE from_id = ? OR to_id = ?;";
+    if (sqlite3_prepare_v2(g_db, linkSql, -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int(stmt, 1, id);
+        sqlite3_bind_int(stmt, 2, id);
+        sqlite3_step(stmt);
+        sqlite3_finalize(stmt);
+    }
+
     return true;
 }
 
@@ -278,6 +326,8 @@ bool NoteStore::updateNote(int id, const std::string& title, const std::string& 
 
     Note note = getNote(id);
     if (note.id == -1) return false;
+
+    std::string oldTitle = note.title;
 
     std::string newFilePath = uniqueFileName(title, id);
 
@@ -326,6 +376,15 @@ bool NoteStore::updateNote(int id, const std::string& title, const std::string& 
         sqlite3_finalize(stmt);
     }
 
+    // Persist wiki-style links (replaces old links).
+    storeLinks(id, content);
+
+    // If the title changed, re-resolve links pointing to old/new title.
+    if (oldTitle != title) {
+        refreshLinksForTitle(oldTitle);
+        refreshLinksForTitle(title);
+    }
+
     return true;
 }
 
@@ -340,4 +399,124 @@ void NoteStore::closeDatabase() {
         sqlite3_close(g_db);
         g_db = nullptr;
     }
+}
+
+// Re-store links for any note whose content contains [[title]], so that
+// links to a note created/renamed later get resolved.
+static void refreshLinksForTitle(const std::string& title) {
+    if (title.empty()) return;
+    auto notes = NoteStore::listAllNotes();
+    for (const auto& n : notes) {
+        if (n.content.find("[[" + title + "]]") != std::string::npos) {
+            NoteStore::storeLinks(n.id, n.content);
+        }
+    }
+}
+
+// Resolve a note title to its id (first match, case-sensitive). Returns -1 if not found.
+int NoteStore::getNoteIdByTitle(const std::string& title) {
+    if (!g_db) return -1;
+    const char* sql = "SELECT id FROM notes WHERE title = ? LIMIT 1;";
+    sqlite3_stmt* stmt = nullptr;
+    int id = -1;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, title.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(stmt) == SQLITE_ROW) id = sqlite3_column_int(stmt, 0);
+        sqlite3_finalize(stmt);
+    }
+    return id;
+}
+
+// Parses [[Title]] from content and persists the links in note_links.
+// Old links for this note are first removed.
+void NoteStore::storeLinks(int fromId, const std::string& content) {
+    if (!g_db) return;
+    // Remove any existing outgoing links for this note.
+    const char* delSql = "DELETE FROM note_links WHERE from_id = ?;";
+    sqlite3_stmt* delStmt = nullptr;
+    if (sqlite3_prepare_v2(g_db, delSql, -1, &delStmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int(delStmt, 1, fromId);
+        sqlite3_step(delStmt);
+        sqlite3_finalize(delStmt);
+    }
+    auto titles = extractWikiLinkTitles(content);
+    const char* insSql = "INSERT OR IGNORE INTO note_links (from_id, to_id) VALUES (?, ?);";
+    for (const auto& title : titles) {
+        int toId = getNoteIdByTitle(title);
+        if (toId < 1 || toId == fromId) continue; // skip self / unresolved
+        sqlite3_stmt* insStmt = nullptr;
+        if (sqlite3_prepare_v2(g_db, insSql, -1, &insStmt, nullptr) == SQLITE_OK) {
+            sqlite3_bind_int(insStmt, 1, fromId);
+            sqlite3_bind_int(insStmt, 2, toId);
+            sqlite3_step(insStmt);
+            sqlite3_finalize(insStmt);
+        }
+    }
+}
+
+// Notes this note links to (outgoing).
+std::vector<Note> NoteStore::getLinksFrom(int noteId) {
+    std::vector<Note> list;
+    if (!g_db) return list;
+    const char* sql = "SELECT n.id, n.title, n.content, n.filepath, n.created_at FROM notes n JOIN note_links l ON n.id = l.to_id WHERE l.from_id = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int(stmt, 1, noteId);
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            Note n;
+            n.id = sqlite3_column_int(stmt, 0);
+            const unsigned char* t = sqlite3_column_text(stmt, 1);
+            const unsigned char* c = sqlite3_column_text(stmt, 2);
+            const unsigned char* f = sqlite3_column_text(stmt, 3);
+            const unsigned char* ca = sqlite3_column_text(stmt, 4);
+            n.title = t ? (const char*)t : "";
+            n.content = c ? (const char*)c : "";
+            n.filePath = f ? (const char*)f : "";
+            n.createdAt = ca ? (const char*)ca : "";
+            list.push_back(n);
+        }
+        sqlite3_finalize(stmt);
+    }
+    return list;
+}
+
+// Notes that link to this note (incoming / backlinks).
+std::vector<Note> NoteStore::getLinksTo(int noteId) {
+    std::vector<Note> list;
+    if (!g_db) return list;
+    const char* sql = "SELECT n.id, n.title, n.content, n.filepath, n.created_at FROM notes n JOIN note_links l ON n.id = l.from_id WHERE l.to_id = ?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_int(stmt, 1, noteId);
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            Note n;
+            n.id = sqlite3_column_int(stmt, 0);
+            const unsigned char* t = sqlite3_column_text(stmt, 1);
+            const unsigned char* c = sqlite3_column_text(stmt, 2);
+            const unsigned char* f = sqlite3_column_text(stmt, 3);
+            const unsigned char* ca = sqlite3_column_text(stmt, 4);
+            n.title = t ? (const char*)t : "";
+            n.content = c ? (const char*)c : "";
+            n.filePath = f ? (const char*)f : "";
+            n.createdAt = ca ? (const char*)ca : "";
+            list.push_back(n);
+        }
+        sqlite3_finalize(stmt);
+    }
+    return list;
+}
+
+// Every stored link, for the graph view.
+std::vector<NoteLink> NoteStore::getAllLinks() {
+    std::vector<NoteLink> links;
+    if (!g_db) return links;
+    const char* sql = "SELECT from_id, to_id FROM note_links;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+        while (sqlite3_step(stmt) == SQLITE_ROW) {
+            links.push_back({sqlite3_column_int(stmt, 0), sqlite3_column_int(stmt, 1)});
+        }
+        sqlite3_finalize(stmt);
+    }
+    return links;
 }

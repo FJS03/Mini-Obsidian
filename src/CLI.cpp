@@ -114,6 +114,24 @@ void CLI::handleView() {
     std::cout << "----------------------------------------" << std::endl;
     std::cout << note.content << std::endl;
     std::cout << "----------------------------------------" << std::endl;
+    auto outgoing = NoteStore::getLinksFrom(note.id);
+    if (!outgoing.empty()) {
+        std::cout << "Links to: ";
+        for (size_t i = 0; i < outgoing.size(); ++i) {
+            if (i) std::cout << ", ";
+            std::cout << "[" << outgoing[i].id << "] " << outgoing[i].title;
+        }
+        std::cout << std::endl;
+    }
+    auto incoming = NoteStore::getLinksTo(note.id);
+    if (!incoming.empty()) {
+        std::cout << "Backlinks: ";
+        for (size_t i = 0; i < incoming.size(); ++i) {
+            if (i) std::cout << ", ";
+            std::cout << "[" << incoming[i].id << "] " << incoming[i].title;
+        }
+        std::cout << std::endl;
+    }
 
     std::cout << "\nOpen formatted preview in browser? (y/n): ";
     char ans;

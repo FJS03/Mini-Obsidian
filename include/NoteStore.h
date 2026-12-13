@@ -1,7 +1,9 @@
 #pragma once
 #include <string>
 #include <vector>
+#include <utility>
 
+// A single note.
 struct Note {
     int id;
     std::string title;
@@ -9,6 +11,9 @@ struct Note {
     std::string filePath;
     std::string createdAt;
 };
+
+// One directed link: note `from` links to note `to`.
+using NoteLink = std::pair<int, int>;
 
 class NoteStore {
 public:
@@ -23,4 +28,19 @@ public:
     static bool updateNote(int id, const std::string& title, const std::string& content);
     static bool renameNote(int id, const std::string& newTitle);
     static void closeDatabase();
+
+    // --- Wiki-style [[links]] ---
+
+    // Resolve a note title to its id (first match, case-sensitive). -1 if not found.
+    static int getNoteIdByTitle(const std::string& title);
+
+    // Notes this note links to (outgoing).
+    static std::vector<Note> getLinksFrom(int noteId);
+    // Notes that link to this note (incoming / backlinks).
+    static std::vector<Note> getLinksTo(int noteId);
+    // Every stored link, for the graph view.
+    static std::vector<NoteLink> getAllLinks();
+
+    // Parse [[Title]] from content and persist the links. Called on create/update.
+    static void storeLinks(int fromId, const std::string& content);
 };

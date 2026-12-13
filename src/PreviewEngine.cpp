@@ -25,7 +25,8 @@ static std::string inlineFormat(const std::string& escapedLine) {
     return std::regex_replace(s, std::regex("\\*(.*?)\\*"), "<em>$1</em>");
 }
 
-std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
+std::string PreviewEngine::markdownToHtml(const std::string& markdownText,
+                                         LinkRenderer linkRenderer) {
     std::stringstream in(markdownText);
     std::stringstream out;
     std::string line;
@@ -33,6 +34,47 @@ std::string PreviewEngine::markdownToHtml(const std::string& markdownText) {
 
     while (std::getline(in, line)) {
         line = escapeHtml(line);
+        // Render wiki-style [[Title]] links (after HTML escaping, so titles are safe).
+        {
+            std::regex wlRe("\\[\\[([^\\]]+)\\]\\]");
+            std::smatch wlMatch;
+            std::string result;
+            std::string remaining = line;
+            while (std::regex_search(remaining, wlMatch, wlRe)) {
+                result += wlMatch.prefix().str();
+                std::string raw = wlMatch[1].str();
+                // Support alias syntax: [[Title|alias]]
+                std::string title = raw;
+                std::string alias = raw;
+                size_t pipe = raw.find('|');
+                if (pipe != std::string::npos) {
+                    title = raw.substr(0, pipe);
+                    alias = raw.substr(pipe + 1);
+                }
+                // Trim whitespace.
+                auto trim = [](std::string& s) {
+                    size_t a = s.find_first_not_of(" \t");
+                    if (a == std::string::npos) { s.clear(); return; }
+                    size_t b = s.find_last_not_of(" \t");
+                    s = s.substr(a, b - a + 1);
+                };
+                trim(title);
+                trim(alias);
+                if (alias.empty()) alias = title;
+                std::string rendered;
+                if (linkRenderer) rendered = linkRenderer(title, alias);
+                if (!rendered.empty()) {
+                    result += rendered;
+                } else {
+                    result += "<span class=\"wikilink-unresolved\">[[";
+                    result += raw;
+                    result += "]]</span>";
+                }
+                remaining = wlMatch.suffix().str();
+            }
+            result += remaining;
+            line = result;
+        }
         if (line.empty()) {
             if (inList) {
                 out << "</ul>\n";

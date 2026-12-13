@@ -12,6 +12,21 @@
 
 namespace fs = std::filesystem;
 
+static std::string htmlEscape(const std::string& s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) {
+        switch (c) {
+            case '&':  out += "&amp;"; break;
+            case '<':  out += "&lt;"; break;
+            case '>':  out += "&gt;"; break;
+            case '"':  out += "&quot;"; break;
+            default:   out += c;
+        }
+    }
+    return out;
+}
+
 static std::string getIndexHtml() {
     return R"MINIOBSIDIAN(<!DOCTYPE html>
 <html lang="en">
@@ -34,6 +49,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 header{background:#34343E;padding:10px 16px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border)}
 header h1{font-size:16px;color:var(--text)}
 header .spacer{flex:1}
+header button{background:var(--input);color:var(--text);border:1px solid var(--border);padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px}
 button{background:var(--input);color:var(--text);border:1px solid var(--border);padding:6px 12px;border-radius:4px;cursor:pointer;font-size:13px}
 button:hover{background:var(--border);color:var(--text)}
 button.primary{background:var(--muted);border-color:var(--text);color:var(--text);font-weight:600}
@@ -64,10 +80,26 @@ input:focus,textarea:focus{outline:none;border-color:var(--text)}
 .preview strong{color:var(--text);font-weight:700}
 .preview em{color:var(--muted);font-style:italic}
 .status{padding:6px 16px;font-size:12px;color:var(--muted);border-top:1px solid var(--border)}
+.wikilink{color:#7aa2f7;text-decoration:underline;cursor:pointer}
+.wikilink:hover{color:#a5b4fc}
+.wikilink-unresolved{color:#5D597A;opacity:0.6}
+#backlinks{padding:8px 16px;border-top:1px solid var(--border);font-size:13px;color:var(--muted);max-height:120px;overflow-y:auto}
+#backlinks a{color:var(--text);text-decoration:underline;cursor:pointer;margin-right:8px}
+#backlinks .bl-head{font-size:12px;color:var(--muted);margin-bottom:4px}
+#graphOverlay{position:fixed;inset:0;background:rgba(5,8,20,0.95);display:none;align-items:center;justify-content:center;z-index:9999;padding:10px;flex-direction:column}
+#graphOverlay .graph-header{width:100%;max-width:90vw;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#graphOverlay .graph-title{color:#E5E7EB;font-size:16px;font-weight:700}
+#graphOverlay .graph-stats{color:#94A3B8;font-size:12px}
+#graphOverlay svg{background:#0F172A;border:2px solid #7aa2f7;border-radius:12px;max-width:90vw;max-height:80vh;cursor:grab;box-shadow:0 0 40px rgba(122,162,247,0.15)}
+#graphOverlay svg:active{cursor:grabbing}
+#graphClose{background:#1e293b;color:#E5E7EB;border:1px solid #7aa2f7;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600}
+#graphClose:hover{background:#7aa2f7;color:#0F172A}
+#graphHint{color:#64748B;font-size:11px;margin-top:6px;text-align:center}
+#graphClose{position:absolute;top:20px;right:24px;background:var(--input);color:var(--text);border:1px solid var(--border);padding:6px 12px;cursor:pointer;z-index:60}
 </style>
-</head>
+)MINIOBSIDIAN" R"MINIOBSIDIAN(</head>
 <body>
-<header><h1>Mini-Obsidian</h1><span class="spacer"></span><button onclick="exportCurrent()">Export PDF</button></header>
+<header><h1>Mini-Obsidian</h1><span class="spacer"></span><button onclick="showGraph()">Graph</button><button onclick="exportCurrent()">Export PDF</button></header>
 <div class="main">
   <aside class="sidebar">
     <div class="search"><input id="search" placeholder="Search notes..." oninput="onSearch()"></div>
@@ -83,9 +115,19 @@ input:focus,textarea:focus{outline:none;border-color:var(--text)}
     <div class="editor">
       <textarea id="content" placeholder="Write markdown here..." oninput="onEdit()"></textarea>
       <div class="preview" id="preview"></div>
+      <div id="backlinks"></div>
     </div>
     <div class="status" id="status">Ready</div>
   </section>
+</div>
+<div id="graphOverlay">
+  <div class="graph-header">
+    <span class="graph-title">Note Graph</span>
+    <span class="graph-stats" id="graphStats"></span>
+    <button id="graphClose" onclick="hideGraph()">Close</button>
+  </div>
+  <svg id="graphSvg" width="800" height="550"></svg>
+  <div id="graphHint">Drag nodes to rearrange. Click a node to open the note.</div>
 </div>
 <script>
 let currentId=null;
@@ -147,6 +189,7 @@ async function openNote(id){
   const pr=await fetch('/api/preview/'+id);
   document.getElementById('preview').innerHTML=await pr.text();
   document.querySelectorAll('#notelist li').forEach(li=>li.classList.toggle('active', +li.dataset.id===id));
+  loadBacklinks(id);
   setStatus('Opened: '+n.title);
 }
 function newNote(){
@@ -201,6 +244,162 @@ async function exportCurrent(){
   }
 }
 function setStatus(t){document.getElementById('status').textContent=t;}
+// Intercept clicks on wikilinks to load the target note in-place.
+document.body.addEventListener('click',e=>{
+  const link=e.target.closest('.wikilink');
+  if(link){
+    e.preventDefault();
+    openNote(parseInt(link.dataset.id,10));
+  }
+});
+async function loadBacklinks(id){
+  const container=document.getElementById('backlinks');
+  container.innerHTML='';
+  try{
+    const r=await fetch('/api/notes/'+id+'/backlinks');
+    const res=await r.json();
+    if(res.length===0){
+      container.innerHTML='<div class="bl-head">No backlinks yet.</div>';
+      return;
+    }
+    const h=document.createElement('div');
+    h.className='bl-head';
+    h.textContent='Linked from:';
+    container.appendChild(h);
+    res.forEach(n=>{
+      const a=document.createElement('a');
+      a.href='#'; a.textContent=n.title;
+      a.onclick=e=>{e.preventDefault();openNote(n.id);};
+      container.appendChild(a);
+    });
+  }catch(err){
+    container.innerHTML='';
+  }
+}
+async function showGraph(){
+  const overlay=document.getElementById('graphOverlay');
+  overlay.style.display='flex';
+  try{
+    const r=await fetch('/api/graph');
+    const g=await r.json();
+    const nodes=g.nodes||[], edges=g.edges||[];
+    document.getElementById('graphStats').textContent=nodes.length+' notes, '+edges.length+' links';
+    renderGraph(nodes, edges);
+  }catch(err){
+    overlay.style.display='none';
+  }
+}
+function hideGraph(){document.getElementById('graphOverlay').style.display='none';}
+function renderGraph(nodes,edges){
+  const svg=document.getElementById('graphSvg');
+  svg.innerHTML='';
+  const w=800, h=550;
+  svg.setAttribute('width',w); svg.setAttribute('height',h);
+  const cx=w/2, cy=h/2, r=Math.min(w,h)*0.38;
+  const pos={};
+  const degree={};
+  nodes.forEach(n=>degree[n.id]=0);
+  edges.forEach(e=>{ degree[e.from]=(degree[e.from]||0)+1; degree[e.to]=(degree[e.to]||0)+1; });
+  nodes.forEach((n,i)=>{
+    const a=(i/nodes.length)*2*Math.PI;
+    pos[n.id]={x:cx+r*Math.cos(a), y:cy+r*Math.sin(a)};
+  });
+  for(let it=0; it<80; it++){
+    nodes.forEach((n1,i)=>{
+      nodes.forEach((n2,j)=>{
+        if(i>=j) return;
+        const dx=pos[n1.id].x-pos[n2.id].x;
+        const dy=pos[n1.id].y-pos[n2.id].y;
+        const d=Math.sqrt(dx*dx+dy*dy)||1;
+        const f=600/(d*d);
+        pos[n1.id].x+=dx/d*f; pos[n1.id].y+=dy/d*f;
+        pos[n2.id].x-=dx/d*f; pos[n2.id].y-=dy/d*f;
+      });
+    });
+    edges.forEach(e=>{
+      const f=pos[e.from], t=pos[e.to];
+      if(!f||!t) return;
+      const dx=t.x-f.x, dy=t.y-f.y;
+      const d=Math.sqrt(dx*dx+dy*dy)||1;
+      const frc=(d-100)*0.015;
+      f.x+=dx/d*frc; f.y+=dy/d*frc;
+      t.x-=dx/d*frc; t.y-=dy/d*frc;
+    });
+    nodes.forEach(n=>{
+      pos[n.id].x+=(cx-pos[n.id].x)*0.005;
+      pos[n.id].y+=(cy-pos[n.id].y)*0.005;
+      pos[n.id].x=Math.max(24,Math.min(w-24,pos[n.id].x));
+      pos[n.id].y=Math.max(24,Math.min(h-24,pos[n.id].y));
+    });
+  }
+  // SVG defs.
+  const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');
+  const grad=document.createElementNS('http://www.w3.org/2000/svg','radialGradient');
+  grad.setAttribute('id','nodeGrad');
+  const s1=document.createElementNS('http://www.w3.org/2000/svg','stop'); s1.setAttribute('offset','0%'); s1.setAttribute('stop-color','#334155');
+  const s2=document.createElementNS('http://www.w3.org/2000/svg','stop'); s2.setAttribute('offset','100%'); s2.setAttribute('stop-color','#1e293b');
+  grad.appendChild(s1); grad.appendChild(s2); defs.appendChild(grad);
+  const filt=document.createElementNS('http://www.w3.org/2000/svg','filter'); filt.setAttribute('id','glow');
+  const fe=document.createElementNS('http://www.w3.org/2000/svg','feGaussianBlur'); fe.setAttribute('stdDeviation','3'); fe.setAttribute('result','blur'); filt.appendChild(fe);
+  const merge=document.createElementNS('http://www.w3.org/2000/svg','feMerge');
+  const m1=document.createElementNS('http://www.w3.org/2000/svg','feMergeNode'); m1.setAttribute('in','blur');
+  const m2=document.createElementNS('http://www.w3.org/2000/svg','feMergeNode'); m2.setAttribute('in','SourceGraphic');
+  merge.appendChild(m1); merge.appendChild(m2); filt.appendChild(merge); defs.appendChild(filt);
+  svg.appendChild(defs);
+  // Edges.
+  const edgeGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+  edges.forEach(e=>{
+    const f=pos[e.from], t=pos[e.to];
+    if(!f||!t) return;
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',f.x); line.setAttribute('y1',f.y);
+    line.setAttribute('x2',t.x); line.setAttribute('y2',t.y);
+    line.setAttribute('stroke','#7aa2f7'); line.setAttribute('stroke-width','2');
+    line.setAttribute('stroke-opacity','0.5'); line.setAttribute('stroke-linecap','round');
+    edgeGroup.appendChild(line);
+  });
+  svg.appendChild(edgeGroup);
+  // Nodes.
+  const nodeGroup=document.createElementNS('http://www.w3.org/2000/svg','g');
+  nodes.forEach(n=>{
+    const p=pos[n.id];
+    const d=degree[n.id]||0;
+    const radius=14+Math.min(d,5)*2;
+    const glow=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    glow.setAttribute('cx',p.x); glow.setAttribute('cy',p.y); glow.setAttribute('r',radius+4);
+    glow.setAttribute('fill','#7aa2f7'); glow.setAttribute('opacity','0.12');
+    nodeGroup.appendChild(glow);
+    const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',p.x); circle.setAttribute('cy',p.y); circle.setAttribute('r',radius);
+    circle.setAttribute('fill','url(#nodeGrad)'); circle.setAttribute('stroke','#7aa2f7'); circle.setAttribute('stroke-width','2');
+    circle.style.cursor='pointer';
+    circle.onmouseover=()=>{ circle.setAttribute('stroke-width','3'); };
+    circle.onmouseout=()=>{ circle.setAttribute('stroke-width','2'); };
+    circle.onclick=()=>{hideGraph();openNote(n.id);};
+    nodeGroup.appendChild(circle);
+    const text=document.createElementNS('http://www.w3.org/2000/svg','text');
+    text.setAttribute('x',p.x); text.setAttribute('y',p.y+4);
+    text.setAttribute('text-anchor','middle'); text.setAttribute('fill','#E5E7EB'); text.setAttribute('font-size','10'); text.setAttribute('font-weight','600');
+    text.textContent=(n.title.length>12)?n.title.slice(0,12)+'...':n.title;
+    nodeGroup.appendChild(text);
+    // Tooltip.
+    const tip=document.createElementNS('http://www.w3.org/2000/svg','g'); tip.style.display='none';
+    const tipRect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    tipRect.setAttribute('x',p.x-60); tipRect.setAttribute('y',p.y-radius-24);
+    tipRect.setAttribute('width','120'); tipRect.setAttribute('height','16'); tipRect.setAttribute('rx','4');
+    tipRect.setAttribute('fill','#0F172A'); tipRect.setAttribute('stroke','#7aa2f7');
+    tip.appendChild(tipRect);
+    const tipText=document.createElementNS('http://www.w3.org/2000/svg','text');
+    tipText.setAttribute('x',p.x); tipText.setAttribute('y',p.y-radius-12);
+    tipText.setAttribute('text-anchor','middle'); tipText.setAttribute('fill','#E5E7EB'); tipText.setAttribute('font-size','11');
+    tipText.textContent=n.title;
+    tip.appendChild(tipText);
+    nodeGroup.appendChild(tip);
+    circle.onmouseenter=()=>{ tip.style.display='block'; };
+    circle.onmouseleave=()=>{ tip.style.display='none'; };
+  });
+  svg.appendChild(nodeGroup);
+}
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();saveNote();}
 });
@@ -247,13 +446,23 @@ void Server::run(int port) {
         int id = std::stoi(req.matches[1].str());
         Note n = NoteStore::getNote(id);
         if (n.id == -1) { res.status = 404; res.set_content("not found", "text/plain"); return; }
-        res.set_content(PreviewEngine::markdownToHtml(n.content), "text/html");
+        auto renderer = [](const std::string& title, const std::string& alias) -> std::string {
+            int tid = NoteStore::getNoteIdByTitle(title);
+            if (tid < 1) return "";
+            return "<a class=\"wikilink\" data-id=\"" + std::to_string(tid) + "\">" + htmlEscape(alias) + "</a>";
+        };
+        res.set_content(PreviewEngine::markdownToHtml(n.content, renderer), "text/html");
     });
 
     svr.Post("/api/preview", [](const httplib::Request& req, httplib::Response& res) {
         std::string content;
         jsonStringField(req.body, "content", content);
-        res.set_content(PreviewEngine::markdownToHtml(content), "text/html");
+        auto renderer = [](const std::string& title, const std::string& alias) -> std::string {
+            int tid = NoteStore::getNoteIdByTitle(title);
+            if (tid < 1) return "";
+            return "<a class=\"wikilink\" data-id=\"" + std::to_string(tid) + "\">" + htmlEscape(alias) + "</a>";
+        };
+        res.set_content(PreviewEngine::markdownToHtml(content, renderer), "text/html");
     });
 
     svr.Post("/api/notes", [](const httplib::Request& req, httplib::Response& res) {
@@ -304,6 +513,54 @@ void Server::run(int port) {
                     ",\"title\":\"" + jsonEscape(results[i].title) + "\"}";
         }
         json += "]";
+        res.set_content(json, "application/json");
+    });
+
+    // Notes this note links to (outgoing).
+    svr.Get(R"(/api/notes/(\d+)/links)", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        auto results = NoteStore::getLinksFrom(id);
+        std::string json = "[";
+        for (size_t i = 0; i < results.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"id\":" + std::to_string(results[i].id) +
+                    ",\"title\":\"" + jsonEscape(results[i].title) + "\"}";
+        }
+        json += "]";
+        res.set_content(json, "application/json");
+    });
+
+    // Notes that link to this note (backlinks).
+    svr.Get(R"(/api/notes/(\d+)/backlinks)", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        auto results = NoteStore::getLinksTo(id);
+        std::string json = "[";
+        for (size_t i = 0; i < results.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"id\":" + std::to_string(results[i].id) +
+                    ",\"title\":\"" + jsonEscape(results[i].title) + "\"}";
+        }
+        json += "]";
+        res.set_content(json, "application/json");
+    });
+
+    // Full graph (nodes + edges) for the graph view.
+    svr.Get("/api/graph", [](const httplib::Request&, httplib::Response& res) {
+        auto notes = NoteStore::listAllNotes();
+        auto links = NoteStore::getAllLinks();
+        std::string json = "{\"nodes\":[";
+        for (size_t i = 0; i < notes.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"id\":" + std::to_string(notes[i].id) +
+                    ",\"title\":\"" + jsonEscape(notes[i].title) + "\"}";
+        }
+        json += "],\"edges\":[";
+        for (size_t i = 0; i < links.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"from\":" + std::to_string(links[i].first) +
+                    ",\"to\":" + std::to_string(links[i].second) + "}";
+        }
+        json += "]}";
         res.set_content(json, "application/json");
     });
 

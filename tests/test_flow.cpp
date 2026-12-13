@@ -132,6 +132,42 @@ int main() {
     NoteStore::deleteNote(copyB);
     NoteStore::deleteNote(longId);
 
+    // 15. Wiki-style [[links]] are stored and backlinks resolve
+    int wA = NoteStore::createNote("Wiki A", "See [[Wiki B]] for details.");
+    int wB = NoteStore::createNote("Wiki B", "Linked from [[Wiki A]].");
+    auto fromA = NoteStore::getLinksFrom(wA);
+    bool aLinksToB = false;
+    for (const auto& r : fromA) if (r.id == wB) aLinksToB = true;
+    assert(aLinksToB && "Wiki A should link to Wiki B");
+    auto toB = NoteStore::getLinksTo(wB);
+    bool bLinkedByA = false;
+    for (const auto& r : toB) if (r.id == wA) bLinkedByA = true;
+    assert(bLinkedByA && "Wiki B should be linked from Wiki A");
+    assert(NoteStore::getNoteIdByTitle("Wiki B") == wB && "getNoteIdByTitle should resolve title");
+    auto all = NoteStore::getAllLinks();
+    bool foundPair = false;
+    for (const auto& l : all) if (l.first == wA && l.second == wB) foundPair = true;
+    assert(foundPair && "getAllLinks should include A->B");
+    NoteStore::deleteNote(wA);
+    NoteStore::deleteNote(wB);
+    std::cout << "[PASS] 15. Wiki links stored and backlinks resolved" << std::endl;
+
+    // 16. Preview renders [[links]] as clickable anchors
+    int lt = NoteStore::createNote("LinkTarget", "target body");
+    auto renderer = [](const std::string& title, const std::string& alias) -> std::string {
+        int id = NoteStore::getNoteIdByTitle(title);
+        if (id < 1) return "";
+        return "<a class=\"wikilink\" data-id=\"" + std::to_string(id) + "\">" + alias + "</a>";
+    };
+    std::string linked = PreviewEngine::markdownToHtml("Read [[LinkTarget]] now.", renderer);
+    assert(linked.find("data-id=\"" + std::to_string(lt) + "\"") != std::string::npos && "Wikilink not rendered");
+    assert(linked.find("LinkTarget") != std::string::npos && "Link text missing");
+    std::string unresolved = PreviewEngine::markdownToHtml("See [[Missing Note]] here.", renderer);
+    assert(unresolved.find("Missing Note") != std::string::npos && "Unresolved link text missing");
+    assert(unresolved.find("data-id") == std::string::npos && "Unresolved link should not have data-id");
+    NoteStore::deleteNote(lt);
+    std::cout << "[PASS] 16. Preview renders [[links]] as anchors" << std::endl;
+
     // 14. Note files are re-imported if the database loses them, and only once
     fs::create_directories("notes");
     FileIO::saveNote("import_probe.md", "probe body");
