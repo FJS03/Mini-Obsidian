@@ -60,6 +60,7 @@
     previewSize: 17,
     width: 'normal',
     tabSize: 4,
+    wysiwyg: false,
   };
   const LS = { settings: 'mo.settings', tabs: 'mo.tabs', folders: 'mo.folders', split: 'mo.split', seenHelp: 'mo.seenHelp' };
 
@@ -209,7 +210,20 @@
     root.setAttribute('data-motion', wantsReduced ? 'reduced' : 'full');
 
     applySplit();
+    applyWysiwygState();
     if (window.GraphEngine && window.MiniGraph && window.MiniGraph.isOpen()) window.GraphEngine.recolor();
+  }
+
+  function applyWysiwygState() {
+    const on = !!S.settings.wysiwyg;
+    document.body.classList.toggle('is-wysiwyg', on);
+    if ($('#wysiwygBar')) $('#wysiwygBar').hidden = !on;
+    if ($('#wysiwygEditor')) $('#wysiwygEditor').hidden = !on;
+    if ($('#btnWysiwyg')) {
+      $('#btnWysiwyg').classList.toggle('is-on', on);
+      $('#btnWysiwyg').setAttribute('aria-pressed', String(on));
+      $('#btnWysiwyg').textContent = on ? 'Source' : 'WYSIWYG';
+    }
   }
 
   function applySplit() {
@@ -476,7 +490,10 @@
   function activateTab(i) {
     if (i < 0 || i >= S.tabs.length) return;
     const prev = activeTab();
-    if (prev) { prev.scrollEd = $('#editor').scrollTop; prev.scrollPrev = $('#preview').scrollTop; }
+    if (prev) {
+      prev.scrollEd = S.settings.wysiwyg && $('#wysiwygEditor') ? $('#wysiwygEditor').scrollTop : $('#editor').scrollTop;
+      prev.scrollPrev = $('#preview').scrollTop;
+    }
     S.active = i;
     renderTabs(); renderEditor(); renderSidebar();
     if (S.tabs[i].id != null) pushHistory(S.tabs[i].id);
@@ -525,9 +542,51 @@
     }
     const preview = $('#preview');
     $('#editor').scrollTop = tab.scrollEd || 0;
-    renderPreviewNow();
+    if (S.settings.wysiwyg && $('#wysiwygEditor') && window.MiniWysiwyg) {
+      $('#wysiwygEditor').innerHTML = window.MiniWysiwyg.mdToHtml(tab.content);
+      $('#wysiwygEditor').scrollTop = tab.scrollEd || 0;
+      renderOutline();
+    } else {
+      renderPreviewNow();
+    }
     renderRail(tab);
     preview.scrollTop = tab.scrollPrev || 0;
+  }
+
+  function syncFromWysiwyg() {
+    const tab = activeTab();
+    const el = $('#wysiwygEditor');
+    if (!tab || !el || !window.MiniWysiwyg) return;
+    tab.content = window.MiniWysiwyg.htmlToMd(el);
+    $('#editor').value = tab.content;
+    tab.dirty = tab.title !== tab.savedTitle || tab.content !== tab.savedContent;
+    renderTabs();
+    updateStatus();
+    renderOutline();
+    scheduleAutosave();
+  }
+
+  function toggleWysiwyg() {
+    const tab = activeTab();
+    if (S.settings.wysiwyg && tab && $('#wysiwygEditor') && window.MiniWysiwyg) {
+      tab.content = window.MiniWysiwyg.htmlToMd($('#wysiwygEditor'));
+      $('#editor').value = tab.content;
+    }
+    S.settings.wysiwyg = !S.settings.wysiwyg;
+    saveSettings();
+    applyWysiwygState();
+    applySplit();
+    if (tab) {
+      if (S.settings.wysiwyg && $('#wysiwygEditor') && window.MiniWysiwyg) {
+        $('#wysiwygEditor').innerHTML = window.MiniWysiwyg.mdToHtml(tab.content);
+        renderOutline();
+        $('#wysiwygEditor').focus();
+      } else {
+        renderPreviewNow();
+        $('#editor').focus();
+      }
+    }
+    toast(S.settings.wysiwyg ? 'WYSIWYG editor enabled' : 'Markdown split mode');
   }
 
   const schedulePreview = debounce(() => renderPreviewNow(), 120);
@@ -588,6 +647,7 @@
   async function saveNote() {
     const tab = activeTab();
     if (!tab) return;
+    if (S.settings.wysiwyg) syncFromWysiwyg();
     const title = tab.title.trim() || 'Untitled';
     const content = tab.content;
     try {
@@ -626,8 +686,10 @@
   function renderOutline() {
     const tab = activeTab();
     const host = $('#outline');
+    if (!host) return;
     if (!tab) { host.innerHTML = '<span class="rail-empty">Headings appear here.</span>'; return; }
-    const heads = $$('#preview h1, #preview h2, #preview h3, #preview h4, #preview h5, #preview h6');
+    const scope = S.settings.wysiwyg ? '#wysiwygEditor' : '#preview';
+    const heads = $$(scope + ' h1, ' + scope + ' h2, ' + scope + ' h3, ' + scope + ' h4, ' + scope + ' h5, ' + scope + ' h6');
     if (!heads.length) { host.innerHTML = '<span class="rail-empty">No headings yet. Start a line with #.</span>'; return; }
     host.innerHTML = heads.map((h, i) => {
       const lvl = parseInt(h.tagName.slice(1), 10);
@@ -724,6 +786,7 @@
     { id: 'graph', label: 'Open graph view', hint: 'Ctrl G', icon: 'graph', run: () => Graph.open() },
     { id: 'theme', label: 'Toggle light / dark theme', hint: '', icon: 'sun', run: () => toggleTheme() },
     { id: 'preview', label: 'Toggle preview pane', hint: 'Ctrl P', icon: 'note', run: () => togglePreview() },
+    { id: 'wysiwyg', label: 'Toggle WYSIWYG editor', hint: 'Ctrl Shift M', icon: 'note', run: () => toggleWysiwyg() },
     { id: 'sidebar', label: 'Toggle sidebar', hint: 'Ctrl B', icon: 'menu', run: () => toggleSidebar() },
     { id: 'settings', label: 'Open settings', hint: 'Ctrl ,', icon: 'gear', run: () => openSettings() },
     { id: 'help', label: 'Open help and guide', hint: 'F1', icon: 'help', run: () => openHelp() },
@@ -1102,6 +1165,7 @@
     $('#btnTheme').onclick = toggleTheme;
     $('#btnSettings').onclick = openSettings;
     $('#btnPalette').onclick = openPalette;
+    if ($('#btnWysiwyg')) $('#btnWysiwyg').onclick = toggleWysiwyg;
 
     // sidebar
     $('#btnNew').onclick = () => newNote();
@@ -1191,6 +1255,59 @@
       }
     });
 
+    // wysiwyg editor
+    if ($('#wysiwygBar')) {
+      $('#wysiwygBar').addEventListener('mousedown', (e) => {
+        if (e.target.closest('[data-wcmd]')) e.preventDefault(); // preserve editor selection
+      });
+      $('#wysiwygBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-wcmd]');
+        if (btn && window.MiniWysiwyg) {
+          window.MiniWysiwyg.applyCommand(btn.dataset.wcmd, $('#wysiwygEditor'), syncFromWysiwyg);
+        }
+      });
+    }
+    if ($('#wysiwygEditor')) {
+      const we = $('#wysiwygEditor');
+      we.addEventListener('input', syncFromWysiwyg);
+      we.addEventListener('change', (e) => {
+        if (e.target && e.target.type === 'checkbox') {
+          if (e.target.checked) e.target.setAttribute('checked', '');
+          else e.target.removeAttribute('checked');
+          syncFromWysiwyg();
+        }
+      });
+      we.addEventListener('keydown', (e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && !e.shiftKey && e.key.toLowerCase() === 'i' && window.MiniWysiwyg) {
+          e.preventDefault();
+          window.MiniWysiwyg.applyCommand('italic', we, syncFromWysiwyg);
+          return;
+        }
+        if (mod && e.shiftKey && e.key.toLowerCase() === 'b' && window.MiniWysiwyg) {
+          e.preventDefault();
+          window.MiniWysiwyg.applyCommand('bold', we, syncFromWysiwyg);
+          return;
+        }
+        if (window.MiniWysiwyg) window.MiniWysiwyg.handleShortcutKey(e, we, syncFromWysiwyg);
+      });
+      we.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text/plain');
+        document.execCommand('insertText', false, text);
+        syncFromWysiwyg();
+      });
+      we.addEventListener('click', (e) => {
+        const link = e.target.closest('.wikilink[data-wiki]');
+        if (link && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          const raw = link.dataset.wiki.split('|')[0];
+          const match = S.notes.find((n) => n.title === raw);
+          if (match) openNote(match.id);
+        }
+      });
+    }
+
     // preview: scroll sync + click to source line + wikilinks
     const editor = $('#editor');
     const preview = $('#preview');
@@ -1237,8 +1354,9 @@
         if (head) {
           const target = document.getElementById(head.dataset.head);
           if (target) {
-            const top = target.offsetTop - $('#preview').offsetTop - 12;
-            $('#preview').scrollTo({ top, behavior: 'smooth' });
+            const box = S.settings.wysiwyg ? $('#wysiwygEditor') : $('#preview');
+            const top = target.offsetTop - box.offsetTop - 12;
+            box.scrollTo({ top, behavior: 'smooth' });
           }
         }
       });
@@ -1351,6 +1469,7 @@
     if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); Graph.open(); return; }
     if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSidebar(); return; }
     if (mod && e.key.toLowerCase() === 'p') { e.preventDefault(); togglePreview(); return; }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'm') { e.preventDefault(); toggleWysiwyg(); return; }
     if (mod && e.key.toLowerCase() === 'e') { e.preventDefault(); openExport(); return; }
     if (mod && e.key.toLowerCase() === 't') { e.preventDefault(); newNote(); return; }
     if (mod && e.key.toLowerCase() === 'w') { e.preventDefault(); closeTab(S.active); return; }

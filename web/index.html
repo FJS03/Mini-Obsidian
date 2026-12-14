@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="app.css">
   <script src="themes.js"></script>
   <script src="graph.js" defer></script>
+  <script src="wysiwyg.js" defer></script>
 </head>
 <body>
 
@@ -50,6 +51,7 @@
     <span>Command palette…</span>
     <kbd>Ctrl K</kbd>
   </button>
+  <button class="btn-ghost btn-mode" id="btnWysiwyg" title="Toggle WYSIWYG editor (Ctrl+Shift+M)" aria-pressed="false">WYSIWYG</button>
   <button class="icon-btn" id="btnGraph" title="Graph view (Ctrl+G)" aria-label="Graph view"><svg><use href="#i-graph"/></svg></button>
   <button class="icon-btn" id="btnExport" title="Export (Ctrl+E)" aria-label="Export"><svg><use href="#i-export"/></svg></button>
   <button class="icon-btn" id="btnTheme" title="Toggle light / dark" aria-label="Toggle theme"><svg><use href="#i-moon"/></svg></button>
@@ -99,7 +101,25 @@
     <div id="split" class="split">
       <div class="pane pane-editor" id="paneEditor">
         <input class="note-title" id="noteTitle" placeholder="Untitled note" aria-label="Note title" autocomplete="off">
+        <div class="wysiwyg-bar" id="wysiwygBar" hidden role="toolbar" aria-label="Formatting">
+          <button type="button" data-wcmd="h1" title="Heading 1">H1</button>
+          <button type="button" data-wcmd="h2" title="Heading 2">H2</button>
+          <button type="button" data-wcmd="h3" title="Heading 3">H3</button>
+          <span class="wbar-sep" aria-hidden="true"></span>
+          <button type="button" data-wcmd="bold" title="Bold (Ctrl+Shift+B)"><b>B</b></button>
+          <button type="button" data-wcmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+          <button type="button" data-wcmd="strike" title="Strikethrough"><s>S</s></button>
+          <button type="button" data-wcmd="code" title="Inline code">&lt;/&gt;</button>
+          <span class="wbar-sep" aria-hidden="true"></span>
+          <button type="button" data-wcmd="blockquote" title="Blockquote">&ldquo;</button>
+          <button type="button" data-wcmd="ul" title="Bullet list">• List</button>
+          <button type="button" data-wcmd="ol" title="Numbered list">1. List</button>
+          <button type="button" data-wcmd="task" title="Task checkbox">☑ Task</button>
+          <button type="button" data-wcmd="link" title="Link or [[Wiki Link]]">Link</button>
+          <button type="button" data-wcmd="hr" title="Horizontal rule">―</button>
+        </div>
         <textarea class="editor" id="editor" placeholder="Write Markdown here… Use #tags and [[Wiki Links]]." spellcheck="false"></textarea>
+        <div class="wysiwyg preview" id="wysiwygEditor" contenteditable="true" spellcheck="true" hidden aria-label="WYSIWYG Markdown editor" data-placeholder="Write here… Type # for heading, - for list, [] for task."></div>
       </div>
       <div class="gutter" id="gutter" role="separator" aria-orientation="vertical"></div>
       <div class="pane pane-preview" id="panePreview">
@@ -230,6 +250,7 @@
           <li><span>Export note</span><kbd>Ctrl</kbd><kbd>E</kbd></li>
           <li><span>Toggle sidebar</span><kbd>Ctrl</kbd><kbd>B</kbd></li>
           <li><span>Toggle preview</span><kbd>Ctrl</kbd><kbd>P</kbd></li>
+          <li><span>Toggle WYSIWYG</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></li>
           <li><span>History back / fwd</span><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></li>
         </ul>
       </div>
@@ -278,6 +299,7 @@
           <h3>Editor &amp; preview</h3>
           <ul class="help-list">
             <li><strong>Split view:</strong> Drag the divider between editor and preview to resize; double-click it to reset to 50/50.</li>
+            <li><strong>WYSIWYG mode:</strong> Click <em>WYSIWYG</em> in the top bar (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) to edit formatted headings, lists, checkboxes, and tables directly while saving clean Markdown.</li>
             <li><strong>Click to jump:</strong> Click any heading, paragraph, or list item in the preview to place the cursor at that source line.</li>
             <li><strong>Outline rail:</strong> Headings automatically populate the Outline panel on the right for quick scrolling.</li>
             <li><strong>Templates:</strong> Place reusable <code>.md</code> files in <code>templates/</code> with <code>{{title}}</code>, <code>{{date}}</code>, and <code>{{time}}</code> placeholders, then run <em>New note from template</em> in the palette.</li>
