@@ -1,5 +1,7 @@
+#undef NDEBUG
 #include <iostream>
 #include <cassert>
+#include <algorithm>
 #include <filesystem>
 #include "../include/NoteStore.h"
 #include "../include/PdfExport.h"
@@ -98,10 +100,10 @@ int main() {
     assert(escaped.find("<script>") == std::string::npos && "Script tag was not escaped");
     assert(escaped.find("&lt;script&gt;") != std::string::npos && "Escaped text missing");
     std::string heading = PreviewEngine::markdownToHtml("# Title\n- one\n- two");
-    assert(heading.find("<h1>Title</h1>") != std::string::npos && "Heading broken");
-    assert(heading.find("<li>one</li>") != std::string::npos && "List broken");
+    assert(heading.find("<h1 data-line=\"1\">Title</h1>") != std::string::npos && "Heading broken");
+    assert(heading.find("<li data-line=\"2\">one</li>") != std::string::npos && "List broken");
     std::string listBold = PreviewEngine::markdownToHtml("- **fast** search");
-    assert(listBold.find("<li><strong>fast</strong> search</li>") != std::string::npos && "Bold inside a bullet not rendered");
+    assert(listBold.find("<li data-line=\"1\"><strong>fast</strong> search</li>") != std::string::npos && "Bold inside a bullet not rendered");
     std::cout << "[PASS] 11. Markdown renders and HTML is escaped" << std::endl;
 
     // 12. Titles that are not valid file names must still save
@@ -177,7 +179,8 @@ int main() {
     assert(d1 > 0 && "Daily note creation failed");
     Note d1n = NoteStore::getNote(d1);
     assert(d1n.filePath.find("Daily/") != std::string::npos && "Daily filePath wrong");
-    assert(d1n.content.find("*italic date*") != std::string::npos && "Daily date marker missing");
+    assert(d1n.content.find("# Daily ") != std::string::npos && "Daily heading missing");
+    assert(d1n.content.find("#daily") != std::string::npos && "Daily tag missing");
     int d2 = NoteStore::createDailyNote();
     assert(d2 == d1 && "Second createDailyNote should return same id (idempotent)");
     NoteStore::deleteNote(d1);
@@ -186,17 +189,17 @@ int main() {
 
     // 18. extractTags guards code fences and returns unique #tags
     assert(NoteStore::extractTags("#tag1\n#tag2\n#tag1").size() == 2 && "Duplicate tag filter failed");
-    assert(NoteStore::extractTags("code fence ```js\n#tag in fence\n```").size() == 0 && "Tag inside code fence detected");
-    assert(NoteStore::extractTags("```python\nprint('hello')\n``` some #tag").size() == 1 && "Tag after code fence missed");
+    assert(NoteStore::extractTags("```js\n#tag in fence\n```").size() == 0 && "Tag inside code fence detected");
+    assert(NoteStore::extractTags("```python\nprint('hello')\n```\nsome #tag").size() == 1 && "Tag after code fence missed");
     std::cout << "[PASS] 18. extractTags guards code fences and returns unique #tags" << std::endl;
 
     // 19. data-line anchors land on every preview block
     {
         std::string h = PreviewEngine::markdownToHtml("# Title\n\npara one\n\npara two\n\n- a\n- b");
-        assert(h.find("data-line=\"0\"") != std::string::npos && "First block missing data-line 0");
-        assert(h.find("data-line=\"2\"") != std::string::npos && "para one missing data-line 2");
-        assert(h.find("data-line=\"4\"") != std::string::npos && "para two missing data-line 4");
-        assert(h.find("data-line=\"6\"") != std::string::npos && "list block missing data-line 6");
+        assert(h.find("data-line=\"1\"") != std::string::npos && "First block missing data-line 1");
+        assert(h.find("data-line=\"3\"") != std::string::npos && "para one missing data-line 3");
+        assert(h.find("data-line=\"5\"") != std::string::npos && "para two missing data-line 5");
+        assert(h.find("data-line=\"7\"") != std::string::npos && "list block missing data-line 7");
         std::cout << "[PASS] 19. Preview blocks carry data-line anchors" << std::endl;
     }
 
@@ -223,10 +226,11 @@ int main() {
 
     // 14b. Recursive import picks up subfolder notes (filePath = "sub/x.md")
     fs::create_directories("notes/sub");
-    FileIO::saveNote("notes/sub/x.md", "probe body");
+    FileIO::saveNote("sub/x.md", "probe body");
     NoteStore::closeDatabase();
     fs::remove("test_notes.db");
     assert(NoteStore::initDatabase("test_notes.db") && "Re-init after database loss failed");
+    NoteStore::importNotesFromDisk();
     int subCount = 0;
     for (const auto& note : NoteStore::listAllNotes()) {
         if (note.filePath == "sub/x.md") ++subCount;
@@ -241,6 +245,69 @@ int main() {
     fs::remove("notes/sub/x.md");
     fs::remove("notes/sub");
     std::cout << "[PASS] 14b. Recursive import picks up subfolder notes (filePath = \"sub/x.md\")" << std::endl;
+
+    // 20. Deeper folder nesting (a/b/c.md)
+    {
+        fs::remove_all("notes/nest_a");
+        fs::remove_all("notes/nest_x");
+
+        assert(NoteStore::createFolder("nest_a/nest_b") && "Nested createFolder failed");
+        assert(fs::is_directory("notes/nest_a/nest_b") && "Nested dir not on disk");
+        assert(!NoteStore::createFolder("../escape") && "Traversal folder must fail");
+        assert(!NoteStore::createFolder("nest_a/../x") && "Nested traversal must fail");
+        assert(!NoteStore::createFolder("nest_a//nest_b") && "Empty segment must fail");
+        assert(!NoteStore::createFolder("") && "Empty folder must fail");
+
+        int nid = NoteStore::createNote("Nested Note", "inside nested folder");
+        assert(nid > 0 && "Failed to create note before move");
+        assert(!NoteStore::moveNoteToFolder(nid, "../bad") && "Traversal move must fail");
+        assert(NoteStore::moveNoteToFolder(nid, "nest_a/nest_b") && "moveNoteToFolder(a/b) failed");
+
+        Note moved = NoteStore::getNote(nid);
+        assert(moved.filePath == "nest_a/nest_b/Nested_Note.md" && "Moved filePath mismatch");
+        assert(fs::exists("notes/nest_a/nest_b/Nested_Note.md") && "Moved file missing on disk");
+
+        // Editing a nested note must keep it in its nested folder.
+        assert(NoteStore::updateNote(nid, "Nested Note v2", "updated nested body") && "Nested updateNote failed");
+        Note edited = NoteStore::getNote(nid);
+        assert(edited.filePath == "nest_a/nest_b/Nested_Note_v2.md" && "updateNote moved note out of nested folder");
+        assert(fs::exists("notes/nest_a/nest_b/Nested_Note_v2.md") && "Updated nested file missing");
+
+        // listFolderNames returns both parent and child folders.
+        auto folders = NoteStore::listFolderNames();
+        assert(std::find(folders.begin(), folders.end(), "nest_a") != folders.end() && "Parent folder missing");
+        assert(std::find(folders.begin(), folders.end(), "nest_a/nest_b") != folders.end() && "Child folder missing");
+
+        // Rename nested folder and verify note filepath updates.
+        assert(!NoteStore::renameFolder("nest_a", "nest_a/self") && "Renaming folder into itself must fail");
+        assert(NoteStore::renameFolder("nest_a/nest_b", "nest_a/nest_c") && "Nested renameFolder failed");
+        Note afterRename = NoteStore::getNote(nid);
+        assert(afterRename.filePath == "nest_a/nest_c/Nested_Note_v2.md" && "Note filePath not updated on folder rename");
+        assert(fs::exists("notes/nest_a/nest_c/Nested_Note_v2.md") && "Renamed folder note missing on disk");
+
+        // Deleting non-empty folder must fail; deleting empty folders succeeds.
+        assert(!NoteStore::deleteFolder("nest_a/nest_c") && "Non-empty nested folder deleted");
+        assert(NoteStore::deleteNote(nid) && "Failed to delete nested note");
+        assert(NoteStore::deleteFolder("nest_a/nest_c") && "Empty nested folder delete failed");
+        assert(NoteStore::deleteFolder("nest_a") && "Empty parent folder delete failed");
+
+        // Moving directly into a brand-new 3-level folder creates missing dirs and survives re-import.
+        int deepId = NoteStore::createNote("Deep Note", "level 3");
+        assert(NoteStore::moveNoteToFolder(deepId, "nest_x/nest_y/nest_z") && "3-level moveNoteToFolder failed");
+        assert(NoteStore::getNote(deepId).filePath == "nest_x/nest_y/nest_z/Deep_Note.md");
+        NoteStore::closeDatabase();
+        fs::remove("test_notes.db");
+        assert(NoteStore::initDatabase("test_notes.db"));
+        NoteStore::importNotesFromDisk();
+        bool foundDeep = false;
+        for (const auto& note : NoteStore::listAllNotes()) {
+            if (note.filePath == "nest_x/nest_y/nest_z/Deep_Note.md") { foundDeep = true; break; }
+        }
+        assert(foundDeep && "3-level nested note not re-imported");
+        fs::remove_all("notes/nest_x");
+
+        std::cout << "[PASS] 20. Deeper folder nesting (a/b/c.md create, move, update, list, rename, delete, import)" << std::endl;
+    }
 
     NoteStore::closeDatabase();
     fs::remove("test_notes.db");

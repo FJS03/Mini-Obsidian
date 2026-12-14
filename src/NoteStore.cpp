@@ -87,11 +87,14 @@ static std::vector<std::string> extractWikiLinkTitles(const std::string& content
 }
 
 // Two notes may share a title, so the second one gets "title-2.md".
-static std::string uniqueFileName(const std::string& title, int excludeId) {
-    std::string candidate = makeFileName(title);
-    std::string stem = candidate.substr(0, candidate.size() - 3);
+// folderPrefix (e.g. "a/b/") keeps an edited note inside its existing folder.
+static std::string uniqueFileName(const std::string& title, int excludeId,
+                                  const std::string& folderPrefix = "") {
+    std::string base = makeFileName(title);
+    std::string stem = base.substr(0, base.size() - 3);
+    std::string candidate = folderPrefix + base;
     for (int n = 2; filePathTaken(candidate, excludeId) && n < 1000; ++n) {
-        candidate = stem + "-" + std::to_string(n) + ".md";
+        candidate = folderPrefix + stem + "-" + std::to_string(n) + ".md";
     }
     return candidate;
 }
@@ -407,7 +410,10 @@ bool NoteStore::updateNote(int id, const std::string& title, const std::string& 
 
     std::string oldTitle = note.title;
 
-    std::string newFilePath = uniqueFileName(title, id);
+    std::string folderPrefix;
+    const size_t slash = note.filePath.find_last_of('/');
+    if (slash != std::string::npos) folderPrefix = note.filePath.substr(0, slash + 1);
+    std::string newFilePath = uniqueFileName(title, id, folderPrefix);
 
     std::string oldFullPath = "notes/" + note.filePath;
     std::string newFullPath = "notes/" + newFilePath;
@@ -599,7 +605,36 @@ std::vector<NoteLink> NoteStore::getAllLinks() {
     return links;
 }
 
-// Folder names (directory prefixes under notes/), e.g. ["Daily", "Project"].
+// Validates and normalizes a nested folder path like "a/b" (no ".", "..", or Windows-forbidden chars).
+static bool normalizeFolderPath(const std::string& raw, std::string& out) {
+    out.clear();
+    if (raw.empty()) return false;
+    size_t start = 0;
+    size_t end = raw.size();
+    while (start < end && raw[start] == '/') ++start;
+    while (end > start && raw[end - 1] == '/') --end;
+    if (start >= end) return false;
+
+    const std::string forbidden = "\\:*?\"<>|";
+    size_t pos = start;
+    while (pos < end) {
+        size_t slash = raw.find('/', pos);
+        if (slash == std::string::npos || slash > end) slash = end;
+        std::string seg = raw.substr(pos, slash - pos);
+        if (seg.empty() || seg == "." || seg == "..") return false;
+        if (seg.find_first_of(forbidden) != std::string::npos) return false;
+        for (unsigned char c : seg) {
+            if (c < 32) return false;
+        }
+        if (seg.back() == '.' || seg.back() == ' ') return false;
+        if (!out.empty()) out += '/';
+        out += seg;
+        pos = slash + 1;
+    }
+    return !out.empty();
+}
+
+// Folder paths under notes/ (including nested folders), e.g. ["Daily", "a", "a/b"].
 // Root notes (no folder) are not listed here.
 std::vector<std::string> NoteStore::listFolderNames() {
     std::vector<std::string> names;
@@ -607,13 +642,14 @@ std::vector<std::string> NoteStore::listFolderNames() {
     std::error_code ec;
     if (!fs::is_directory("notes", ec)) return names;
 
-    fs::directory_iterator it("notes", ec);
+    fs::recursive_directory_iterator it("notes", ec);
     if (ec) return names;
 
     for (const auto& entry : it) {
         std::error_code fec;
         if (entry.is_directory(fec) && !fec) {
-            names.push_back(entry.path().filename().string());
+            std::string rel = fs::relative(entry.path(), "notes", fec).generic_string();
+            if (!fec && !rel.empty() && rel != ".") names.push_back(rel);
         }
     }
     std::sort(names.begin(), names.end());
@@ -621,25 +657,24 @@ std::vector<std::string> NoteStore::listFolderNames() {
 }
 
 bool NoteStore::createFolder(const std::string& folderName) {
-    if (folderName.empty()) return false;
-    // Reject path-separators and Windows-forbidden characters so names cannot
-    // escape notes/ or create illegal directory names.
-    const std::string forbidden = "\\/:*?\"<>|.";
-    if (folderName.find_first_of(forbidden) != std::string::npos) return false;
-    if (folderName == "." || folderName == "..") return false;
+    std::string clean;
+    if (!normalizeFolderPath(folderName, clean)) return false;
 
     namespace fs = std::filesystem;
     std::error_code ec;
-    std::filesystem::create_directories("notes/" + folderName, ec);
-    return !ec;
+    fs::create_directories("notes/" + clean, ec);
+    return !ec && fs::is_directory("notes/" + clean, ec);
 }
 
-// Moves an existing note into a folder: notes/<filePath> -> notes/<targetFolder>/<name.md>.
+// Moves an existing note into a folder (supports nested "a/b" paths):
+// notes/<filePath> -> notes/<targetFolder>/<name.md>.
 bool NoteStore::moveNoteToFolder(int noteId, const std::string& targetFolder) {
     if (!g_db) return false;
     Note note = getNote(noteId);
     if (note.id == -1) return false;
-    if (targetFolder.empty()) return false;
+
+    std::string cleanFolder;
+    if (!normalizeFolderPath(targetFolder, cleanFolder)) return false;
 
     // Build the destination filename inside the target folder.
     std::string fileName = note.filePath;
@@ -647,16 +682,19 @@ bool NoteStore::moveNoteToFolder(int noteId, const std::string& targetFolder) {
     if (slash != std::string::npos) fileName = fileName.substr(slash + 1);
 
     // Do not collide with an existing note already in that folder with this name.
-    std::string destPath = targetFolder + "/" + fileName;
+    std::string destPath = cleanFolder + "/" + fileName;
     if (filePathTaken(destPath, noteId)) return false;
 
+    namespace fs = std::filesystem;
     std::string oldFullPath = "notes/" + note.filePath;
     std::string newFullPath = "notes/" + destPath;
 
-    // Rename on disk only if source and destination actually differ.
+    // Create missing nested directories and move on disk if source and destination differ.
     if (oldFullPath != newFullPath) {
         std::error_code ec;
-        std::filesystem::rename(oldFullPath, newFullPath, ec);
+        fs::create_directories("notes/" + cleanFolder, ec);
+        if (ec) return false;
+        fs::rename(oldFullPath, newFullPath, ec);
         if (ec) return false;
     }
 
@@ -672,27 +710,33 @@ bool NoteStore::moveNoteToFolder(int noteId, const std::string& targetFolder) {
 }
 
 bool NoteStore::renameFolder(const std::string& oldName, const std::string& newName) {
-    if (oldName.empty() || newName.empty()) return false;
-    if (oldName == newName) return true;
-    // Reject path separators and forbidden chars in new name
-    const std::string forbidden = "\\/:*?\"<>|.";
-    if (newName.find_first_of(forbidden) != std::string::npos) return false;
-    if (newName == "." || newName == "..") return false;
+    std::string cleanOld, cleanNew;
+    if (!normalizeFolderPath(oldName, cleanOld)) return false;
+    if (!normalizeFolderPath(newName, cleanNew)) return false;
+    if (cleanOld == cleanNew) return true;
+    // Do not move a folder inside itself (e.g. "a" -> "a/b").
+    if (cleanNew.rfind(cleanOld + "/", 0) == 0) return false;
 
     namespace fs = std::filesystem;
     std::error_code ec;
-    if (!fs::is_directory("notes/" + oldName, ec)) return false;
-    if (fs::exists("notes/" + newName, ec)) return false;
+    if (!fs::is_directory("notes/" + cleanOld, ec)) return false;
+    if (fs::exists("notes/" + cleanNew, ec)) return false;
+
+    fs::path newParent = fs::path("notes/" + cleanNew).parent_path();
+    if (!newParent.empty()) {
+        fs::create_directories(newParent, ec);
+        if (ec) return false;
+    }
 
     // Rename directory on disk
-    fs::rename("notes/" + oldName, "notes/" + newName, ec);
+    fs::rename("notes/" + cleanOld, "notes/" + cleanNew, ec);
     if (ec) return false;
 
-    // Update all note filepaths in database
+    // Update all note filepaths in database (direct and nested children)
     auto notes = listAllNotes();
     for (const auto& n : notes) {
-        if (n.filePath.rfind(oldName + "/", 0) == 0) {
-            std::string newFilePath = newName + "/" + n.filePath.substr(oldName.size() + 1);
+        if (n.filePath.rfind(cleanOld + "/", 0) == 0) {
+            std::string newFilePath = cleanNew + "/" + n.filePath.substr(cleanOld.size() + 1);
             const char* sql = "UPDATE notes SET filepath=? WHERE id=?;";
             sqlite3_stmt* stmt = nullptr;
             if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
@@ -707,15 +751,17 @@ bool NoteStore::renameFolder(const std::string& oldName, const std::string& newN
 }
 
 bool NoteStore::deleteFolder(const std::string& folderName) {
-    if (folderName.empty()) return false;
+    std::string cleanFolder;
+    if (!normalizeFolderPath(folderName, cleanFolder)) return false;
+
     namespace fs = std::filesystem;
     std::error_code ec;
-    // Must be empty (no notes in folder)
+    if (!fs::is_directory("notes/" + cleanFolder, ec)) return false;
+    // Must be empty (no notes in folder or subfolders)
     auto notes = listAllNotes();
     for (const auto& n : notes) {
-        if (n.filePath.rfind(folderName + "/", 0) == 0) return false;
+        if (n.filePath.rfind(cleanFolder + "/", 0) == 0) return false;
     }
-    // Remove directory if empty
-    fs::remove("notes/" + folderName, ec);
-    return !ec;
+    // Remove directory if empty (also refuses non-empty subdirs)
+    return fs::remove("notes/" + cleanFolder, ec) && !ec;
 }

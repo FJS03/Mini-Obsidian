@@ -54,14 +54,14 @@ public:
 
     // --- Folders ---
 
-    // Folder names that exist under notes/, as they appear in filePath ("" for root).
+    // Folder paths that exist under notes/ (e.g. "Daily", "a/b").
     static std::vector<std::string> listFolderNames();
-    // Creates notes/<folder>/ as a directory; returns true on success.
+    // Creates notes/<folder>/ (supports nested "a/b" paths); returns true on success.
     static bool createFolder(const std::string& folderName);
-    // Moves a note into a folder: new filePath "folder/name.md".
+    // Moves a note into a folder (supports nested "a/b"): new filePath "a/b/name.md".
     static bool moveNoteToFolder(int noteId, const std::string& targetFolder);
-    // Renames a folder: renames directory and updates all note filepaths.
+    // Renames or moves a folder (supports nested "a/b"): updates directory and note filepaths.
     static bool renameFolder(const std::string& oldName, const std::string& newName);
-    // Deletes an empty folder (directory only, must have no notes).
+    // Deletes an empty folder (directory only, must have no notes or subfolders).
     static bool deleteFolder(const std::string& folderName);
 };

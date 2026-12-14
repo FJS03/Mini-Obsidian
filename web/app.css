@@ -337,8 +337,31 @@ body.no-sidebar .sidebar, body.no-rail .rail { opacity: 0; pointer-events: none;
 .row.folder-row .chev { transition: transform var(--t-micro) var(--ease); }
 .row.folder-row[data-open="true"] .chev { transform: rotate(90deg); }
 .row.note-row { padding-left: 22px; }
-.row.folder-row + .folder-children .row.note-row { padding-left: 30px; }
 .row mark { background: var(--mark-wash); color: inherit; border-radius: 2px; padding: 0 1px; }
+
+#folderModal { align-items: center; justify-content: center; padding: var(--s4); }
+#folderModal .modal-content {
+  width: min(380px, 100%);
+  padding: var(--s4);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+#folderModal h3 { margin: 0; font-size: 15px; color: var(--text); }
+#folderModal input {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: 13.5px;
+}
+#folderModal .modal-actions { display: flex; justify-content: flex-end; gap: var(--s2); }
 
 .side-empty {
   padding: 6px 10px 10px;

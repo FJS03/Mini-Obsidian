@@ -1,9 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mini-Obsidian</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <script>
+    try {
+      var s = JSON.parse(localStorage.getItem('mo.settings') || '{}');
+      var sch = s.scheme || (['dark', 'light', 'system'].indexOf(s.theme) >= 0 ? s.theme : 'system');
+      var mode = sch === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : sch;
+      document.documentElement.setAttribute('data-theme', mode);
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="app.css">
   <script src="themes.js"></script>
   <script src="graph.js" defer></script>
@@ -14,7 +23,7 @@
   <defs>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
     <symbol id="i-graph" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.4"/><circle cx="18" cy="9" r="2.4"/><circle cx="12" cy="18" r="2.4"/><path d="M8.1 8.1l7.5 0M7.4 9.2l3.4 6.6M16.6 11.1l-3.2 5"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
@@ -27,236 +36,348 @@
     <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12l9-9h9v9l-9 9z"/><circle cx="16" cy="8" r="1.5"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </defs>
 </svg>
 
 <header class="topbar">
-  <button class="btn-ghost" id="btnSidebar" title="Toggle sidebar"><svg><use href="#i-menu"/></svg></button>
+  <button class="icon-btn" id="btnSidebar" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar"><svg><use href="#i-menu"/></svg></button>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">◆</span><span>Mini-Obsidian</span></div>
+  <div class="crumbs" id="crumbs"><span>No note open</span></div>
   <div class="topbar-spacer"></div>
-  <button class="btn-ghost" id="btnGraph" title="Graph view"><svg><use href="#i-graph"/></svg></button>
-  <button class="btn-ghost" id="btnExport" title="Export"><svg><use href="#i-export"/></svg></button>
-  <button class="btn-ghost" id="btnPalette" title="Command palette"><svg><use href="#i-palette"/></svg></button>
-  <button class="btn-ghost" id="btnTheme" title="Toggle theme"><svg><use href="#i-moon"/></svg></button>
-  <button class="btn-ghost" id="btnSettings" title="Settings"><svg><use href="#i-gear"/></svg></button>
-  <button class="btn-ghost" id="btnHelp" title="Help (F1)"><svg><use href="#i-help"/></svg></button>
+  <button class="palette-trigger" id="btnPalette" title="Command palette (Ctrl+K)">
+    <svg><use href="#i-search"/></svg>
+    <span>Command palette…</span>
+    <kbd>Ctrl K</kbd>
+  </button>
+  <button class="icon-btn" id="btnGraph" title="Graph view (Ctrl+G)" aria-label="Graph view"><svg><use href="#i-graph"/></svg></button>
+  <button class="icon-btn" id="btnExport" title="Export (Ctrl+E)" aria-label="Export"><svg><use href="#i-export"/></svg></button>
+  <button class="icon-btn" id="btnTheme" title="Toggle light / dark" aria-label="Toggle theme"><svg><use href="#i-moon"/></svg></button>
+  <button class="icon-btn" id="btnSettings" title="Settings (Ctrl+,)" aria-label="Settings"><svg><use href="#i-gear"/></svg></button>
+  <button class="icon-btn" id="btnHelp" title="Help &amp; guide (F1)" aria-label="Help"><svg><use href="#i-help"/></svg></button>
 </header>
 
-<aside class="sidebar" id="sidebar">
-  <div class="side-search">
-    <svg><use href="#i-search"/></svg>
-    <input id="sideSearch" type="search" placeholder="Filter notes" aria-label="Filter notes">
-  </div>
-  <div class="side-actions">
-    <button class="btn-primary" id="btnNew"><svg><use href="#i-plus"/></svg> New note</button>
-    <button class="btn-ghost" id="btnNewFolder"><svg><use href="#i-folder"/></svg> New folder</button>
-    <button class="btn-ghost" id="btnDaily" title="Open today's note"><svg><use href="#i-calendar"/></svg> Daily</button>
-  </div>
-  <div class="side-scroll" id="sideScroll">
-    <section class="side-section" data-section="folders">
-      <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Folders <span class="side-count" id="countFolders"></span></button>
-      <div class="side-body" id="secFolders"></div>
-    </section>
-    <section class="side-section" data-section="tags">
-      <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Tags <span class="side-count" id="countTags"></span></button>
-      <div class="side-body" id="secTags"></div>
-    </section>
-    <section class="side-section" data-section="recent">
-      <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Recent <span class="side-count" id="countNotes"></span></button>
-      <div class="side-body" id="secRecent"></div>
-    </section>
-  </div>
-  <div class="side-foot" id="sideFoot"></div>
-</aside>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-search">
+      <svg><use href="#i-search"/></svg>
+      <input id="sideSearch" type="search" placeholder="Filter notes" aria-label="Filter notes">
+    </div>
+    <div class="side-actions">
+      <button class="btn-primary" id="btnNew"><svg><use href="#i-plus"/></svg> New note</button>
+      <button class="btn-ghost" id="btnNewFolder" title="New folder" aria-label="New folder"><svg><use href="#i-folder"/></svg></button>
+      <button class="btn-ghost" id="btnDaily" title="Open today's note"><svg><use href="#i-calendar"/></svg> Daily</button>
+    </div>
+    <div class="side-scroll" id="sideScroll">
+      <section class="side-section" data-section="folders">
+        <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Folders <span class="side-count" id="countFolders"></span></button>
+        <div class="side-body" id="secFolders"></div>
+      </section>
+      <section class="side-section" data-section="tags">
+        <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Tags <span class="side-count" id="countTags"></span></button>
+        <div class="side-body" id="secTags"></div>
+      </section>
+      <section class="side-section" data-section="recent">
+        <button class="side-head" aria-expanded="false"><svg class="chev"><use href="#i-chev"/></svg> Recent <span class="side-count" id="countNotes"></span></button>
+        <div class="side-body" id="secRecent"></div>
+      </section>
+    </div>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
 
-<div class="workspace">
-  <div id="emptyState" class="empty-state" hidden>
-    <p>No note open</p>
-    <button class="btn-primary" id="btnNewEmpty">New note</button>
-  </div>
+  <main class="doc">
+    <div class="tabstrip" id="tabstrip" role="tablist"></div>
 
-  <div id="split" class="split">
-    <div class="pane" id="paneEditor">
-      <input class="note-title" id="noteTitle" placeholder="Untitled note" aria-label="Note title" autocomplete="off">
-      <textarea class="editor" id="editor" spellcheck="false"></textarea>
-      <div class="statusbar" id="statusbar">
-        <span id="stState"></span>
-        <span id="stWords"></span>
-        <span id="stChars"></span>
+    <div id="emptyState" class="empty-state" hidden>
+      <div class="empty-mark" aria-hidden="true">◆</div>
+      <h2>No note open</h2>
+      <p>Pick a note from the sidebar, open the command palette, or start a new page.</p>
+      <button class="btn-primary" id="btnNewEmpty"><svg><use href="#i-plus"/></svg> New note</button>
+      <div class="empty-hint">Press <kbd>Ctrl</kbd><kbd>K</kbd> to search notes and commands</div>
+    </div>
+
+    <div id="split" class="split">
+      <div class="pane pane-editor" id="paneEditor">
+        <input class="note-title" id="noteTitle" placeholder="Untitled note" aria-label="Note title" autocomplete="off">
+        <textarea class="editor" id="editor" placeholder="Write Markdown here… Use #tags and [[Wiki Links]]." spellcheck="false"></textarea>
+      </div>
+      <div class="gutter" id="gutter" role="separator" aria-orientation="vertical"></div>
+      <div class="pane pane-preview" id="panePreview">
+        <div class="preview" id="preview"></div>
       </div>
     </div>
-    <div class="gutter" id="gutter"></div>
-    <div class="pane" id="panePreview">
-      <div class="preview" id="preview"></div>
-    </div>
-  </div>
+  </main>
 
-  <div class="tabstrip" id="tabstrip"></div>
+  <aside class="rail" id="rail">
+    <section class="rail-section">
+      <h3>Outline</h3>
+      <div class="rail-list" id="outline"></div>
+    </section>
+    <section class="rail-section">
+      <h3>Backlinks</h3>
+      <div class="rail-list" id="backlinks"></div>
+    </section>
+    <section class="rail-section">
+      <h3>Outgoing links</h3>
+      <div class="rail-list" id="outlinks"></div>
+    </section>
+  </aside>
 </div>
 
-<div class="crumbs" id="crumbs"></div>
+<footer class="statusbar" id="statusbar">
+  <span class="st-state" id="stState">Ready</span>
+  <span class="st-dot" aria-hidden="true">·</span>
+  <span id="stWords">0 words</span>
+  <span class="st-dot" aria-hidden="true">·</span>
+  <span id="stChars">0 characters</span>
+  <span class="st-spacer"></span>
+  <span class="st-hint"><kbd>Ctrl</kbd><kbd>K</kbd> palette · <kbd>F1</kbd> help</span>
+</footer>
 
 <!-- Command palette -->
 <div class="overlay" id="paletteOverlay" hidden>
-  <div class="palette">
-    <input id="paletteInput" type="search" placeholder="Type a command or note title…">
-    <div id="paletteFoot"></div>
-    <div id="paletteList"></div>
+  <div class="palette" role="dialog" aria-label="Command palette">
+    <div class="palette-input-row">
+      <svg><use href="#i-search"/></svg>
+      <input id="paletteInput" type="search" placeholder="Type a command or note title…">
+    </div>
+    <ul class="palette-list" id="paletteList" role="listbox"></ul>
+    <div class="palette-foot" id="paletteFoot"></div>
   </div>
 </div>
 
 <!-- Settings overlay -->
 <div class="overlay" id="settingsOverlay" hidden>
-  <div class="settings">
-    <div class="set-card">
-      <h3>Appearance</h3>
-      <div class="set-row">
-        <label>Color scheme</label>
-        <select id="setScheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+  <div class="panel" role="dialog" aria-label="Settings">
+    <div class="panel-head">
+      <div>
+        <h2>Settings</h2>
+        <p class="panel-sub">Saved locally in this browser. No network required.</p>
       </div>
-      <div class="set-row">
-        <label>Theme</label>
-        <select id="setTheme"></select>
-        <div id="themeSwatch"></div>
-      </div>
-      <div class="set-row">
-        <label>UI font</label>
-        <select id="setUiFont"></select>
-      </div>
-      <div class="set-row">
-        <label>Code font</label>
-        <select id="setMonoFont"></select>
-      </div>
-      <div class="set-row">
-        <label>Reading font</label>
-        <select id="setReadFont"></select>
-      </div>
-      <div class="set-row">
-        <label>Zoom</label>
-        <select id="setZoom"><option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.5">150%</option></select>
-      </div>
-      <div class="set-row">
-        <label>Reduce motion</label>
-        <select id="setMotion"><option value="system">System</option><option value="always">Always</option><option value="never">Never</option></select>
-      </div>
-      <div class="set-row">
-        <label>Editor size</label>
-        <input type="range" id="setEditorSize" min="12" max="22" value="15">
-        <span id="valEditorSize"></span>
-      </div>
-      <div class="set-row">
-        <label>Preview size</label>
-        <input type="range" id="setPreviewSize" min="13" max="24" value="17">
-        <span id="valPreviewSize"></span>
-      </div>
-      <div class="set-row">
-        <label>Width</label>
-        <select id="setWidth"><option value="narrow">Narrow</option><option value="normal">Normal</option><option value="wide">Wide</option></select>
-      </div>
-      <div class="set-row">
-        <label>Tab size</label>
-        <input type="number" id="setTabSize" min="1" max="8" value="4">
-        <span id="valTabSize"></span>
-      </div>
+      <button class="icon-btn" id="btnSettingsClose" aria-label="Close settings"><svg><use href="#i-close"/></svg></button>
     </div>
-    <div class="set-card">
-      <h3>Help</h3>
-      <button class="btn-ghost" id="btnOpenHelp">Open help</button>
+    <div class="panel-body">
+      <div class="set-card">
+        <div class="set-row set-row-top">
+          <div class="set-text"><span class="set-title">Color scheme</span><span class="set-desc">Light, dark, or match your system</span></div>
+          <select id="setScheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Theme</span><span class="set-desc">31 built-in color palettes</span></div>
+          <div class="set-pick">
+            <div class="swatch" id="themeSwatch"><i></i><i></i><i></i><i></i></div>
+            <select id="setTheme"></select>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">UI font</span><span class="set-desc">Interface labels and headings</span></div>
+          <select id="setUiFont"></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Editor font</span><span class="set-desc">Monospace font in the Markdown editor</span></div>
+          <select id="setMonoFont"></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Reading font</span><span class="set-desc">Body font in the live preview</span></div>
+          <select id="setReadFont"></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Zoom</span><span class="set-desc">Scale the workspace interface</span></div>
+          <select id="setZoom"><option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.5">150%</option></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Reduce motion</span><span class="set-desc">Disable panel and graph animations</span></div>
+          <select id="setMotion"><option value="system">System</option><option value="always">Always</option><option value="never">Never</option></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Editor font size</span></div>
+          <div class="set-pick">
+            <input type="range" id="setEditorSize" min="12" max="22" value="15">
+            <span class="field-val" id="valEditorSize">15px</span>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Preview font size</span></div>
+          <div class="set-pick">
+            <input type="range" id="setPreviewSize" min="13" max="24" value="17">
+            <span class="field-val" id="valPreviewSize">17px</span>
+          </div>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Line width</span><span class="set-desc">Maximum reading measure</span></div>
+          <select id="setWidth"><option value="narrow">Narrow</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="full">Full width</option></select>
+        </div>
+        <div class="set-row">
+          <div class="set-text"><span class="set-title">Tab size</span><span class="set-desc">Spaces inserted by Tab in editor</span></div>
+          <div class="set-pick">
+            <input type="range" id="setTabSize" min="2" max="8" value="4">
+            <span class="field-val" id="valTabSize">4</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="set-card">
+        <div class="set-row set-row-top">
+          <div class="set-text"><span class="set-title">Keyboard shortcuts</span><span class="set-desc">Quick navigation across the app</span></div>
+        </div>
+        <ul class="keys">
+          <li><span>Command palette</span><kbd>Ctrl</kbd><kbd>K</kbd></li>
+          <li><span>Save note</span><kbd>Ctrl</kbd><kbd>S</kbd></li>
+          <li><span>New note</span><kbd>Ctrl</kbd><kbd>T</kbd></li>
+          <li><span>Close tab</span><kbd>Ctrl</kbd><kbd>W</kbd></li>
+          <li><span>Next tab</span><kbd>Ctrl</kbd><kbd>Tab</kbd></li>
+          <li><span>Graph view</span><kbd>Ctrl</kbd><kbd>G</kbd></li>
+          <li><span>Export note</span><kbd>Ctrl</kbd><kbd>E</kbd></li>
+          <li><span>Toggle sidebar</span><kbd>Ctrl</kbd><kbd>B</kbd></li>
+          <li><span>Toggle preview</span><kbd>Ctrl</kbd><kbd>P</kbd></li>
+          <li><span>History back / fwd</span><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></li>
+        </ul>
+      </div>
+
+      <div class="set-card">
+        <div class="set-row set-row-top">
+          <div class="set-text"><span class="set-title">User manual</span><span class="set-desc">Learn folders, links, tags, and export</span></div>
+          <button class="btn-soft" id="btnHelpFromSettings">Open guide</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
 <!-- Help overlay -->
 <div class="overlay" id="helpOverlay" hidden>
-  <div class="help">
-    <div id="helpPages"></div>
+  <div class="panel panel-wide panel-help" role="dialog" aria-label="Help and guide">
+    <div class="panel-head">
+      <div>
+        <h2>Mini-Obsidian Guide</h2>
+        <p class="panel-sub">Plain Markdown files stored locally under <code>notes/</code></p>
+      </div>
+      <button class="icon-btn" id="btnHelpClose" aria-label="Close help"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="panel-body help-body">
+      <nav class="help-nav" id="helpNav">
+        <button class="help-tab is-active" data-help="start">Getting started</button>
+        <button class="help-tab" data-help="notes">Editor &amp; preview</button>
+        <button class="help-tab" data-help="folders">Folders &amp; tags</button>
+        <button class="help-tab" data-help="links">Links &amp; graph</button>
+        <button class="help-tab" data-help="shortcuts">Export &amp; shortcuts</button>
+      </nav>
+      <div class="help-pages" id="helpPages">
+        <section class="help-page is-active" data-page="start">
+          <h3>Getting started</h3>
+          <p>Mini-Obsidian stores every note as a regular <code>.md</code> file inside <code>notes/</code> and indexes them locally with SQLite FTS5.</p>
+          <ol class="help-steps">
+            <li><strong>Create a note:</strong> Click <em>New note</em> or press <kbd>Ctrl</kbd>+<kbd>T</kbd>. Changes autosave after a brief pause, or press <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+            <li><strong>Open anything fast:</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (or <kbd>/</kbd> outside text boxes) for the Command Palette.</li>
+            <li><strong>Daily notes:</strong> Click <em>Daily</em> to open or create today’s note under <code>notes/Daily/</code>.</li>
+          </ol>
+          <div class="help-note">Everything runs offline on your machine. Your <code>notes/</code> folder can be opened or backed up with any editor.</div>
+        </section>
+
+        <section class="help-page" data-page="notes">
+          <h3>Editor &amp; preview</h3>
+          <ul class="help-list">
+            <li><strong>Split view:</strong> Drag the divider between editor and preview to resize; double-click it to reset to 50/50.</li>
+            <li><strong>Click to jump:</strong> Click any heading, paragraph, or list item in the preview to place the cursor at that source line.</li>
+            <li><strong>Outline rail:</strong> Headings automatically populate the Outline panel on the right for quick scrolling.</li>
+            <li><strong>Templates:</strong> Place reusable <code>.md</code> files in <code>templates/</code> with <code>{{title}}</code>, <code>{{date}}</code>, and <code>{{time}}</code> placeholders, then run <em>New note from template</em> in the palette.</li>
+          </ul>
+        </section>
+
+        <section class="help-page" data-page="folders">
+          <h3>Folders &amp; tags</h3>
+          <ul class="help-list">
+            <li><strong>Nested folders:</strong> Click the folder button in the sidebar and enter a path such as <code>projects/2026</code> or <code>a/b/c</code> to create nested folders.</li>
+            <li><strong>Move notes:</strong> Right-click any note in the sidebar or run <em>Move note to folder</em> in the Command Palette and enter the target path (e.g. <code>a/b</code>).</li>
+            <li><strong>Tags:</strong> Write <code>#tag</code> anywhere outside code blocks to group and filter notes in the sidebar or by clicking tag pills in the preview.</li>
+          </ul>
+        </section>
+
+        <section class="help-page" data-page="links">
+          <h3>Wiki links &amp; graph</h3>
+          <ul class="help-list">
+            <li><strong>Link notes:</strong> Write <code>[[Other Note]]</code> or <code>[[Other Note|display text]]</code> to connect notes.</li>
+            <li><strong>Backlinks &amp; outgoing links:</strong> The right rail lists every note linking to or from the active note.</li>
+            <li><strong>Graph view:</strong> Press <kbd>Ctrl</kbd>+<kbd>G</kbd> to explore your vault visually. Drag nodes to pin them, scroll to zoom, and double-click to open a note.</li>
+          </ul>
+        </section>
+
+        <section class="help-page" data-page="shortcuts">
+          <h3>Export &amp; shortcuts</h3>
+          <p>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> or click the Export icon to save as <strong>PDF</strong>, standalone <strong>HTML</strong>, or copy raw <strong>Markdown</strong>.</p>
+          <table class="help-table">
+            <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+            <tbody>
+              <tr><td>Command palette</td><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td></tr>
+              <tr><td>New / close tab</td><td><kbd>Ctrl</kbd> + <kbd>T</kbd> / <kbd>Ctrl</kbd> + <kbd>W</kbd></td></tr>
+              <tr><td>Save note</td><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td></tr>
+              <tr><td>Toggle sidebar / preview</td><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
+              <tr><td>Graph / export / settings</td><td><kbd>Ctrl</kbd> + <kbd>G</kbd> / <kbd>E</kbd> / <kbd>,</kbd></td></tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
+    </div>
   </div>
 </div>
 
 <!-- Welcome overlay -->
 <div class="overlay" id="welcomeOverlay" hidden>
-  <div class="welcome">
+  <div class="welcome" role="dialog" aria-label="Welcome">
     <h2>Welcome to Mini-Obsidian</h2>
-    <p>Your notes, on disk, as plain Markdown.</p>
-    <button class="btn-primary" id="btnWelcomeStart">Get started</button>
+    <p class="welcome-sub">Your notes, stored on disk as plain Markdown.</p>
+    <ol class="welcome-steps">
+      <li><span class="welcome-num">1</span><div><strong>Write in split view</strong><p>Type Markdown on the left and see headings, tables, and <code>#tags</code> render live on the right.</p></div></li>
+      <li><span class="welcome-num">2</span><div><strong>Organize with nested folders</strong><p>Create paths like <code>a/b</code> or right-click a note to move it into any folder.</p></div></li>
+      <li><span class="welcome-num">3</span><div><strong>Connect with [[links]]</strong><p>Link ideas together and press <code>Ctrl+G</code> to explore the interactive graph.</p></div></li>
+    </ol>
+    <div class="welcome-actions">
+      <button class="btn-ghost" id="btnWelcomeHelp">Read guide</button>
+      <button class="btn-primary" id="btnWelcomeStart">Get started</button>
+    </div>
   </div>
 </div>
 
 <!-- Export overlay -->
 <div class="overlay" id="exportOverlay" hidden>
-  <div class="export">
-    <button class="btn-ghost" id="btnExportClose">Close</button>
+  <div class="menu" role="menu" aria-label="Export note">
+    <div class="menu-head">Export note</div>
+    <button class="menu-item" data-format="pdf"><svg><use href="#i-export"/></svg><span>Export as PDF</span><span class="menu-hint">.pdf</span></button>
+    <button class="menu-item" data-format="html"><svg><use href="#i-note"/></svg><span>Export as HTML</span><span class="menu-hint">standalone</span></button>
+    <button class="menu-item" data-format="md"><svg><use href="#i-palette"/></svg><span>Copy Markdown</span><span class="menu-hint">clipboard</span></button>
   </div>
 </div>
 
 <!-- Graph overlay -->
 <div class="overlay" id="graphOverlay" hidden>
-  <div class="graph">
-    <div id="graphStats"></div>
-    <canvas id="graphCanvas" width="800" height="600"></canvas>
+  <div class="graph-shell" role="dialog" aria-label="Graph view">
+    <div class="graph-bar">
+      <h2>Graph view</h2>
+      <input type="search" id="graphSearch" placeholder="Filter nodes…">
+      <span class="graph-stats" id="graphStats"></span>
+      <button class="btn-ghost" id="btnRelayout">Re-layout</button>
+      <button class="icon-btn" id="btnGraphClose" aria-label="Close graph"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <canvas id="graphCanvas"></canvas>
+    <div class="graph-hint">Drag nodes to pin · Scroll to zoom · Double-click a node to open</div>
   </div>
 </div>
 
 <!-- Folder picker modal -->
-<div class="modal" id="folderModal" style="display:none;">
-  <div class="modal-content">
-    <h3>Folder</h3>
-    <input type="text" id="folderName" placeholder="Folder name">
+<div class="overlay" id="folderModal" hidden>
+  <div class="modal-content" role="dialog" aria-label="New folder">
+    <h3>New folder</h3>
+    <input type="text" id="folderName" placeholder="Folder path (e.g. a/b)">
     <div class="modal-actions">
-      <button class="btn-primary" id="btnCreateFolder">Create</button>
       <button class="btn-ghost" id="btnCancelFolder">Cancel</button>
+      <button class="btn-primary" id="btnCreateFolder">Create</button>
     </div>
   </div>
 </div>
 
 <!-- Toasts -->
-<div id="toasts"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="app.js" defer></script>
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('btnNewFolder').addEventListener('click', () => {
-    document.getElementById('folderName').value = '';
-    document.getElementById('folderModal').style.display = 'block';
-  });
-
-  document.getElementById('btnCancelFolder').addEventListener('click', () => {
-    document.getElementById('folderModal').style.display = 'none';
-  });
-
-  document.getElementById('btnCreateFolder').addEventListener('click', async () => {
-    const name = document.getElementById('folderName').value.trim();
-    if (!name) return;
-    const res = await fetch('/api/folders', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name })
-    });
-    if (res.ok) {
-      document.getElementById('folderModal').style.display = 'none';
-      await loadNotes();
-    } else {
-      toast('Folder creation failed', 'error');
-    }
-  });
-
-  document.addEventListener('click', (e) => {
-    if (e.target.id === 'btnCancelFolder') document.getElementById('folderModal').style.display = 'none';
-  });
-
-  async function moveNoteToFolder(noteId) {
-    const note = S.notes.find(n => n.id === noteId);
-    if (!note) return;
-    const targetFolder = prompt('Move note to folder:');
-    if (targetFolder) {
-      await fetch(`/api/notes/${noteId}/move`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ folder: targetFolder })
-      });
-      await loadNotes();
-    }
-  }
-});
-</script>
 </body>
 </html>

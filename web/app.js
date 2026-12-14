@@ -65,6 +65,7 @@
 
   const S = {
     notes: [],
+    folders: [],
     tags: [],
     tabs: [],
     active: -1,
@@ -245,10 +246,25 @@
   }
 
   async function loadNotes() {
-    S.notes = await api('/api/notes');
+    const [notes, folders] = await Promise.all([
+      api('/api/notes'),
+      api('/api/folders').catch(() => []),
+    ]);
+    S.notes = notes;
+    S.folders = Array.isArray(folders) ? folders : [];
     buildTags();
     renderSidebar();
     renderSideFoot();
+  }
+
+  function openFolderAncestors(folderPath) {
+    let acc = '';
+    for (const seg of String(folderPath || '').split('/')) {
+      if (!seg) continue;
+      acc = acc ? acc + '/' + seg : seg;
+      S.openFolders.add(acc);
+    }
+    try { localStorage.setItem(LS.folders, JSON.stringify([...S.openFolders])); } catch (e) {}
   }
 
   // ---------------------------------------------------------------- sidebar
@@ -277,45 +293,82 @@
       .filter((n) => !q || n.title.toLowerCase().includes(q));
   }
 
-  function noteRow(note, q) {
+  function noteRow(note, q, depth = 0) {
     const open = S.tabs.some((t) => t.id === note.id);
+    const pad = depth > 0 ? ' style="padding-left:' + (22 + depth * 14) + 'px"' : '';
     return '<button class="row note-row' + (activeTab() && activeTab().id === note.id ? ' is-active' : '') +
-      '" data-note="' + note.id + '" title="' + esc(note.filePath || note.title) + '">' +
+      '" data-note="' + note.id + '"' + pad + ' title="' + esc(note.filePath || note.title) + '">' +
       icon('note') + '<span class="row-label">' + highlight(note.title, q) + '</span>' +
       (open ? '<span class="row-meta">open</span>' : '') + '</button>';
+  }
+
+  function buildFolderTree(notes, folderList, includeEmpty) {
+    const root = { name: '', path: '', children: new Map(), notes: [] };
+    const ensureNode = (folderPath) => {
+      if (!folderPath) return root;
+      let cur = root;
+      let acc = '';
+      for (const seg of folderPath.split('/')) {
+        if (!seg) continue;
+        acc = acc ? acc + '/' + seg : seg;
+        if (!cur.children.has(seg)) {
+          cur.children.set(seg, { name: seg, path: acc, children: new Map(), notes: [] });
+        }
+        cur = cur.children.get(seg);
+      }
+      return cur;
+    };
+    if (includeEmpty) {
+      for (const f of folderList) ensureNode(f);
+    }
+    for (const n of notes) ensureNode(folderOf(n)).notes.push(n);
+    return root;
+  }
+
+  function countTreeNotes(node) {
+    let n = node.notes.length;
+    for (const child of node.children.values()) n += countTreeNotes(child);
+    return n;
+  }
+
+  function countTreeFolders(node) {
+    let n = node.children.size;
+    for (const child of node.children.values()) n += countTreeFolders(child);
+    return n;
+  }
+
+  function renderFolderNode(node, depth, q) {
+    let out = '';
+    const childNames = [...node.children.keys()].sort((a, b) => a.localeCompare(b));
+    for (const name of childNames) {
+      const child = node.children.get(name);
+      const open = S.openFolders.has(child.path);
+      const pad = 8 + depth * 14;
+      out += '<button class="row folder-row" style="padding-left:' + pad + 'px" data-folder="' +
+        esc(child.path) + '" data-open="' + open + '" title="' + esc(child.path) + '">' +
+        '<svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg>' + icon('folder') +
+        '<span class="row-label">' + esc(child.name) + '</span><span class="row-meta">' +
+        countTreeNotes(child) + '</span></button>';
+      if (open) {
+        out += '<div class="folder-children">' + renderFolderNode(child, depth + 1, q) + '</div>';
+      }
+    }
+    for (const n of node.notes) out += noteRow(n, q, depth);
+    return out;
   }
 
   function renderSidebar() {
     const q = S.query.trim();
     const list = visibleNotes();
+    const showEmptyFolders = !q && !S.filter;
+    const folderTree = buildFolderTree(list, S.folders, showEmptyFolders);
+    const totalFolders = countTreeFolders(folderTree);
 
-    // Folders
-    const folders = new Map();
-    for (const n of list) {
-      const f = folderOf(n);
-      if (!folders.has(f)) folders.set(f, []);
-      folders.get(f).push(n);
-    }
     let tree = '';
-    if (!list.length) {
+    if (!list.length && !totalFolders) {
       tree = '<div class="side-empty">' + (q || S.filter ? 'No notes match this filter.' : 'No notes yet. Create one to begin.') + '</div>';
     } else {
-      const keys = [...folders.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
-      for (const f of keys) {
-        if (f === '') continue;
-        const open = S.openFolders.has(f);
-        tree += '<button class="row folder-row" data-folder="' + esc(f) + '" data-open="' + open + '">' +
-          '<svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg>' + icon('folder') +
-          '<span class="row-label">' + esc(f) + '</span><span class="row-meta">' + folders.get(f).length + '</span></button>';
-        if (open) {
-          tree += '<div class="folder-children">';
-          for (const n of folders.get(f)) tree += noteRow(n, q);
-          tree += '</div>';
-        }
-      }
-      if (folders.has('')) {
-        for (const n of folders.get('')) tree += noteRow(n, q);
-      }
+      tree = renderFolderNode(folderTree, 0, q);
     }
     $('#secFolders').innerHTML = tree;
 
@@ -332,8 +385,7 @@
       ? S.notes.slice(0, 12).map((n) => noteRow(n, q)).join('')
       : '<div class="side-empty">Nothing yet.</div>';
 
-    const realFolders = [...folders.keys()].filter((k) => k !== '').length;
-    $('#countFolders').textContent = realFolders ? String(realFolders) : '';
+    $('#countFolders').textContent = totalFolders ? String(totalFolders) : '';
     $('#countTags').textContent = S.tags.length ? String(S.tags.length) : '';
     $('#countNotes').textContent = S.notes.length ? String(S.notes.length) : '';
   }
@@ -459,7 +511,8 @@
       crumbs.innerHTML = '<span>No note open</span>';
     } else {
       const f = tab.id != null ? folderOf(S.notes.find((n) => n.id === tab.id) || { filePath: '' }) : '';
-      crumbs.innerHTML = (f ? '<span>' + esc(f) + '</span><span class="crumb-sep">/</span>' : '') +
+      const segs = f ? f.split('/').filter(Boolean) : [];
+      crumbs.innerHTML = segs.map((s) => '<span>' + esc(s) + '</span><span class="crumb-sep">/</span>').join('') +
         '<span class="crumb-last">' + esc(tabLabel(tab)) + '</span>';
     }
 
@@ -585,6 +638,7 @@
   }
 
   async function renderRail(tab) {
+    if (!$('#backlinks') || !$('#outlinks')) return;
     if (tab === null) {
       $('#backlinks').innerHTML = '<span class="rail-empty">Nothing links here yet.</span>';
       $('#outlinks').innerHTML = '<span class="rail-empty">No outgoing links.</span>';
@@ -678,6 +732,9 @@
     { id: 'export-md', label: 'Export as Markdown to clipboard', hint: '', icon: 'export', run: () => doExport('md') },
     { id: 'close', label: 'Close current tab', hint: 'Ctrl W', icon: 'close', run: () => closeTab(S.active) },
     { id: 'template', label: 'New note from template', hint: '', icon: 'note', run: () => newFromTemplate() },
+    { id: 'move-folder', label: 'Move note to folder', hint: '', icon: 'folder', run: () => moveCurrentNoteToFolder() },
+    { id: 'new-folder', label: 'New folder', hint: '', icon: 'folder', run: () => openFolderModal() },
+    { id: 'delete', label: 'Delete current note', hint: '', icon: 'close', run: () => deleteNote() },
   ];
 
   const PAL = { items: [], current: 0, query: '' };
@@ -875,6 +932,63 @@
     a.remove();
   }
 
+  // ---------------------------------------------------------------- folders
+
+  function openFolderModal() {
+    const modal = $('#folderModal');
+    if (!modal) return;
+    $('#folderName').value = '';
+    modal.hidden = false;
+    requestAnimationFrame(() => $('#folderName').focus());
+  }
+
+  function closeFolderModal() {
+    const modal = $('#folderModal');
+    if (modal) modal.hidden = true;
+  }
+
+  async function submitCreateFolder() {
+    const raw = ($('#folderName').value || '').trim();
+    if (!raw) return;
+    try {
+      await jsonPost('/api/folders', { name: raw });
+      openFolderAncestors(raw);
+      closeFolderModal();
+      await loadNotes();
+      toast('Created folder “' + raw + '”');
+    } catch (e) {
+      toast('Folder creation failed', 'error');
+    }
+  }
+
+  async function moveNoteToFolder(noteId) {
+    const note = S.notes.find((n) => n.id === noteId);
+    if (!note) { toast('Save the note before moving it.'); return; }
+    const current = folderOf(note);
+    const targetFolder = prompt('Move “' + note.title + '” to folder (e.g. a/b):', current);
+    if (targetFolder == null) return;
+    const trimmed = targetFolder.trim();
+    if (!trimmed) return;
+    try {
+      await jsonPost('/api/notes/' + noteId + '/move', { folder: trimmed });
+      openFolderAncestors(trimmed);
+      await loadNotes();
+      renderEditor();
+      toast('Moved to ' + trimmed);
+    } catch (e) {
+      toast('Move failed', 'error');
+    }
+  }
+
+  async function moveCurrentNoteToFolder() {
+    const tab = activeTab();
+    if (!tab) { toast('Open a note first.'); return; }
+    if (tab.id == null) await saveNote();
+    const cur = activeTab();
+    if (!cur || cur.id == null) return;
+    await moveNoteToFolder(cur.id);
+  }
+
   // ---------------------------------------------------------------- daily + templates
 
   async function dailyNote() {
@@ -1017,6 +1131,26 @@
       if (note) openNote(parseInt(note.dataset.note, 10));
     });
 
+    $('#sidebar').addEventListener('contextmenu', (e) => {
+      const note = e.target.closest('[data-note]');
+      if (!note) return;
+      e.preventDefault();
+      moveNoteToFolder(parseInt(note.dataset.note, 10));
+    });
+
+    if ($('#btnNewFolder')) $('#btnNewFolder').onclick = openFolderModal;
+    if ($('#btnCancelFolder')) $('#btnCancelFolder').onclick = closeFolderModal;
+    if ($('#btnCreateFolder')) $('#btnCreateFolder').onclick = submitCreateFolder;
+    if ($('#folderName')) {
+      $('#folderName').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); submitCreateFolder(); }
+        else if (e.key === 'Escape') { e.preventDefault(); closeFolderModal(); }
+      });
+    }
+    if ($('#folderModal')) {
+      $('#folderModal').addEventListener('mousedown', (e) => { if (e.target.id === 'folderModal') closeFolderModal(); });
+    }
+
     // sidebar section collapse
     $$('.side-head').forEach((head) => {
       const section = head.closest('.side-section');
@@ -1094,18 +1228,20 @@
     });
 
     // rail
-    $('#rail').addEventListener('click', (e) => {
-      const note = e.target.closest('[data-note]');
-      if (note) { openNote(parseInt(note.dataset.note, 10)); return; }
-      const head = e.target.closest('[data-head]');
-      if (head) {
-        const target = document.getElementById(head.dataset.head);
-        if (target) {
-          const top = target.offsetTop - $('#preview').offsetTop - 12;
-          $('#preview').scrollTo({ top, behavior: 'smooth' });
+    if ($('#rail')) {
+      $('#rail').addEventListener('click', (e) => {
+        const note = e.target.closest('[data-note]');
+        if (note) { openNote(parseInt(note.dataset.note, 10)); return; }
+        const head = e.target.closest('[data-head]');
+        if (head) {
+          const target = document.getElementById(head.dataset.head);
+          if (target) {
+            const top = target.offsetTop - $('#preview').offsetTop - 12;
+            $('#preview').scrollTo({ top, behavior: 'smooth' });
+          }
         }
-      }
-    });
+      });
+    }
 
     // palette
     $('#paletteInput').addEventListener('input', (e) => {
@@ -1127,7 +1263,7 @@
     $('#paletteOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'paletteOverlay') closePalette(); });
 
     // settings
-    $('#btnSettingsClose').onclick = closeSettings;
+    if ($('#btnSettingsClose')) $('#btnSettingsClose').onclick = closeSettings;
     $('#settingsOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'settingsOverlay') closeSettings(); });
     $('#setScheme').onchange = (e) => { S.settings.scheme = e.target.value; saveSettings(); applySettings(); updateSwatch(); };
     $('#setTheme').onchange = (e) => { S.settings.theme = e.target.value; saveSettings(); applySettings(); updateSwatch(); };
@@ -1143,18 +1279,20 @@
     $('#setWidth').onchange = (e) => { S.settings.width = e.target.value; saveSettings(); applySettings(); };
     $('#setTabSize').oninput = (e) => { S.settings.tabSize = +e.target.value; $('#valTabSize').textContent = e.target.value; applySettings(); };
     $('#setTabSize').onchange = saveSettings;
-    $('#btnHelpFromSettings').onclick = () => { closeSettings(); openHelp(); };
+    if ($('#btnHelpFromSettings')) $('#btnHelpFromSettings').onclick = () => { closeSettings(); openHelp(); };
 
     // help
     $('#btnHelp').onclick = openHelp;
-    $('#btnHelpClose').onclick = closeHelp;
+    if ($('#btnHelpClose')) $('#btnHelpClose').onclick = closeHelp;
     $('#helpOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'helpOverlay') closeHelp(); });
-    $('#helpNav').addEventListener('click', (e) => {
-      const tab = e.target.closest('[data-help]');
-      if (tab) showHelpPage(tab.dataset.help);
-    });
+    if ($('#helpNav')) {
+      $('#helpNav').addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-help]');
+        if (tab) showHelpPage(tab.dataset.help);
+      });
+    }
     $('#btnWelcomeStart').onclick = dismissWelcome;
-    $('#btnWelcomeHelp').onclick = () => { dismissWelcome(); openHelp(); };
+    if ($('#btnWelcomeHelp')) $('#btnWelcomeHelp').onclick = () => { dismissWelcome(); openHelp(); };
     $('#welcomeOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'welcomeOverlay') dismissWelcome(); });
 
     // export
@@ -1165,10 +1303,10 @@
     });
 
     // graph
-    $('#btnGraphClose').onclick = () => Graph.close();
+    if ($('#btnGraphClose')) $('#btnGraphClose').onclick = () => Graph.close();
     $('#graphOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'graphOverlay') Graph.close(); });
-    $('#btnRelayout').onclick = () => Graph.relayout();
-    $('#graphSearch').addEventListener('input', debounce((e) => Graph.filter(e.target.value), 90));
+    if ($('#btnRelayout')) $('#btnRelayout').onclick = () => Graph.relayout();
+    if ($('#graphSearch')) $('#graphSearch').addEventListener('input', debounce((e) => Graph.filter(e.target.value), 90));
     window.addEventListener('resize', debounce(() => { if (Graph.isOpen()) Graph.relayout(); }, 150));
 
     // keyboard
@@ -1186,14 +1324,15 @@
   }
 
   function anyOverlayOpen() {
-    return ['#paletteOverlay', '#settingsOverlay', '#exportOverlay', '#graphOverlay', '#helpOverlay', '#welcomeOverlay']
-      .some((id) => !$(id).hidden);
+    return ['#paletteOverlay', '#settingsOverlay', '#exportOverlay', '#graphOverlay', '#helpOverlay', '#welcomeOverlay', '#folderModal']
+      .some((id) => $(id) && !$(id).hidden);
   }
 
   function onKeydown(e) {
     const mod = e.ctrlKey || e.metaKey;
 
     if (e.key === 'Escape') {
+      if ($('#folderModal') && !$('#folderModal').hidden) { closeFolderModal(); return; }
       if (!$('#welcomeOverlay').hidden) { dismissWelcome(); return; }
       if (!$('#helpOverlay').hidden) { closeHelp(); return; }
       if (!$('#paletteOverlay').hidden) { closePalette(); return; }
