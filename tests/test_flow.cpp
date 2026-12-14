@@ -168,6 +168,38 @@ int main() {
     NoteStore::deleteNote(lt);
     std::cout << "[PASS] 16. Preview renders [[links]] as anchors" << std::endl;
 
+    // 17. Daily notes are idempotent (same day returns same id)
+    NoteStore::closeDatabase();
+    fs::remove("test_notes.db");
+    NoteStore::initDatabase("test_notes.db");
+    fs::create_directories("notes/Daily");
+    int d1 = NoteStore::createDailyNote();
+    assert(d1 > 0 && "Daily note creation failed");
+    Note d1n = NoteStore::getNote(d1);
+    assert(d1n.filePath.find("Daily/") != std::string::npos && "Daily filePath wrong");
+    assert(d1n.content.find("*italic date*") != std::string::npos && "Daily date marker missing");
+    int d2 = NoteStore::createDailyNote();
+    assert(d2 == d1 && "Second createDailyNote should return same id (idempotent)");
+    NoteStore::deleteNote(d1);
+    fs::remove("notes/Daily/" + fs::path(d1n.filePath).filename().string());
+    std::cout << "[PASS] 17. Daily notes are idempotent (same day returns same id)" << std::endl;
+
+    // 18. extractTags guards code fences and returns unique #tags
+    assert(NoteStore::extractTags("#tag1\n#tag2\n#tag1").size() == 2 && "Duplicate tag filter failed");
+    assert(NoteStore::extractTags("code fence ```js\n#tag in fence\n```").size() == 0 && "Tag inside code fence detected");
+    assert(NoteStore::extractTags("```python\nprint('hello')\n``` some #tag").size() == 1 && "Tag after code fence missed");
+    std::cout << "[PASS] 18. extractTags guards code fences and returns unique #tags" << std::endl;
+
+    // 19. data-line anchors land on every preview block
+    {
+        std::string h = PreviewEngine::markdownToHtml("# Title\n\npara one\n\npara two\n\n- a\n- b");
+        assert(h.find("data-line=\"0\"") != std::string::npos && "First block missing data-line 0");
+        assert(h.find("data-line=\"2\"") != std::string::npos && "para one missing data-line 2");
+        assert(h.find("data-line=\"4\"") != std::string::npos && "para two missing data-line 4");
+        assert(h.find("data-line=\"6\"") != std::string::npos && "list block missing data-line 6");
+        std::cout << "[PASS] 19. Preview blocks carry data-line anchors" << std::endl;
+    }
+
     // 14. Note files are re-imported if the database loses them, and only once
     fs::create_directories("notes");
     FileIO::saveNote("import_probe.md", "probe body");
@@ -188,6 +220,27 @@ int main() {
     assert(countProbe() == 1 && "Second import duplicated the note");
     fs::remove("notes/import_probe.md");
     std::cout << "[PASS] 14. Note files return after database loss, without duplicates" << std::endl;
+
+    // 14b. Recursive import picks up subfolder notes (filePath = "sub/x.md")
+    fs::create_directories("notes/sub");
+    FileIO::saveNote("notes/sub/x.md", "probe body");
+    NoteStore::closeDatabase();
+    fs::remove("test_notes.db");
+    assert(NoteStore::initDatabase("test_notes.db") && "Re-init after database loss failed");
+    int subCount = 0;
+    for (const auto& note : NoteStore::listAllNotes()) {
+        if (note.filePath == "sub/x.md") ++subCount;
+    }
+    assert(subCount == 1 && "Subfolder note not imported with relative path");
+    NoteStore::importNotesFromDisk();
+    subCount = 0;
+    for (const auto& note : NoteStore::listAllNotes()) {
+        if (note.filePath == "sub/x.md") ++subCount;
+    }
+    assert(subCount == 1 && "Second import duplicated the subfolder note");
+    fs::remove("notes/sub/x.md");
+    fs::remove("notes/sub");
+    std::cout << "[PASS] 14b. Recursive import picks up subfolder notes (filePath = \"sub/x.md\")" << std::endl;
 
     NoteStore::closeDatabase();
     fs::remove("test_notes.db");

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:Georgia,'Iowan Old Style',Cambria,serif;max-width:720px;margin:0 auto;padding:48px 24px;line-height:1.72;font-size:17px;color:#1b2130;background:#fff}
+h1,h2,h3,h4,h5,h6{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:-.01em;line-height:1.25}
+h2{border-bottom:1px solid #e3e7ef;padding-bottom:.28em}
+a{color:#3455c9}
+.wikilink{color:#3455c9;border-bottom:1px solid currentColor}
+.wikilink-unresolved{color:#9aa1b5;border-bottom:1px dotted currentColor}
+code{font-family:Consolas,monospace;font-size:.85em;background:#f2f4f9;border:1px solid #e3e7ef;border-radius:4px;padding:.1em .35em}
+pre{background:#f2f4f9;border:1px solid #e3e7ef;border-radius:8px;padding:16px;overflow-x:auto}
+pre code{border:0;background:none;padding:0}
+blockquote{border-left:3px solid #3455c9;padding-left:1em;color:#5b6480;font-style:italic}
+table{border-collapse:collapse;width:100%;font-family:system-ui,sans-serif;font-size:.9em}
+th,td{border:1px solid #e3e7ef;padding:6px 10px;text-align:left}
+th{background:#f2f4f9}
+li.task{list-style:none;margin-left:-1.2em}
+img{max-width:100%;border-radius:8px}
+@media (prefers-color-scheme:dark){body{background:#0b1020;color:#e5e7eb}h2,blockquote,th,td,pre,code{border-color:#1e2942}th{background:#111a2e}pre,code{background:#0d1526}a,.wikilink{color:#7aa2f7}}
+@media print{body{max-width:none;padding:0}}
+</style>
+</head>
+<body>
+<h1 data-line="1">Architecture</h1>
+<p data-line="3">How the pieces fit together. Start at <span class="wikilink">Project Overview</span> if you are new here.</p>
+<p data-line="5">#architecture #code</p>
+<h2 data-line="7">Layers</h2>
+<pre data-line="9"><code>Browser (web/)
+   │  fetch /api/*
+   ▼
+Server.cpp        routes, JSON, static files
+   │
+   ├── NoteStore.cpp   SQLite: notes, FTS5 index, note_links
+   ├── PreviewEngine   Markdown → HTML
+   └── PdfExport       note → PDF
+</code></pre>
+<h2 data-line="20">Files that matter</h2>
+<table data-line="22">
+<thead><tr><th>File</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td><code>Server.cpp</code></td><td>HTTP routes and serving <code>web/</code></td></tr>
+<tr><td><code>NoteStore.cpp</code></td><td>every database read and write</td></tr>
+<tr><td><code>PreviewEngine.cpp</code></td><td>Markdown rendering</td></tr>
+<tr><td><code>web/app.js</code></td><td>the whole user interface</td></tr>
+</tbody>
+</table>
+<h2 data-line="29">The link table</h2>
+<p data-line="31">Every <code>[[Title]]</code> becomes a row in <code>note_links</code>:</p>
+<pre data-line="33"><code>from_id | to_id
+--------+------
+      1 |     2
+      1 |     3
+</code></pre>
+<p data-line="40">Backlinks are the same rows read the other way round, which is why the graph and<br>the sidebar never disagree.</p>
+<h2 data-line="43">Deliberate limits</h2>
+<ul>
+<li data-line="45">One SQLite connection, opened at start.</li>
+<li data-line="46">Notes are imported from disk on every launch, so a lost database rebuilds itself.</li>
+<li data-line="47">See <span class="wikilink">Setup Guide</span> for the build steps.</li>
+</ul>
+<p data-line="49">#code</p>
+
+</body>
+</html>

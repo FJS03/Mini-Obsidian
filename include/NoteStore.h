@@ -43,4 +43,21 @@ public:
 
     // Parse [[Title]] from content and persist the links. Called on create/update.
     static void storeLinks(int fromId, const std::string& content);
+
+    // --- Tags, daily notes ---
+
+    // Unique #tags found in a note body, in order of appearance.
+    static std::vector<std::string> extractTags(const std::string& content);
+
+    // Creates notes/Daily/YYYY-MM-DD.md if missing and returns its id.
+    static int createDailyNote();
+
+    // --- Folders ---
+
+    // Folder names that exist under notes/, as they appear in filePath ("" for root).
+    static std::vector<std::string> listFolderNames();
+    // Creates notes/<folder>/ as a directory; returns true on success.
+    static bool createFolder(const std::string& folderName);
+    // Moves a note into a folder: new filePath "folder/name.md".
+    static bool moveNoteToFolder(int noteId, const std::string& targetFolder);
 };

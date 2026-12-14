@@ -173,8 +173,9 @@ int NoteStore::createNote(const std::string& title, const std::string& content) 
     return noteId;
 }
 
-// Rebuilds the note list from notes/*.md. The database is gitignored, so a fresh
-// copy of the project starts with no rows even though the files are still there.
+// Rebuilds the note list from notes/**/*.md. The database is gitignored, so a
+// fresh copy of the project starts with no rows even though the files are there.
+// Sub-folders are kept, because the sidebar tree groups notes by folder.
 void NoteStore::importNotesFromDisk() {
     if (!g_db) return;
 
@@ -182,11 +183,16 @@ void NoteStore::importNotesFromDisk() {
     std::error_code ec;
     if (!fs::is_directory("notes", ec)) return;
 
-    for (const auto& entry : fs::directory_iterator("notes", ec)) {
-        if (!entry.is_regular_file(ec) || entry.path().extension() != ".md") continue;
+    fs::recursive_directory_iterator it("notes", ec);
+    if (ec) return;
+    for (const auto& entry : it) {
+        std::error_code fec;
+        if (!entry.is_regular_file(fec) || entry.path().extension() != ".md") continue;
 
-        std::string filePath = entry.path().filename().string();
-        if (filePathTaken(filePath, -1)) continue;
+        // Relative to notes/, always with forward slashes so the browser and
+        // this code agree on what a folder separator is.
+        std::string filePath = fs::relative(entry.path(), "notes", fec).generic_string();
+        if (filePath.empty() || filePathTaken(filePath, -1)) continue;
 
         std::string title = entry.path().stem().string();
         std::replace(title.begin(), title.end(), '_', ' ');
@@ -198,6 +204,78 @@ void NoteStore::importNotesFromDisk() {
         storeLinks(n.id, n.content);
     }
 }
+
+// A #tag is any '#' followed by a word, not preceded by another word character.
+// Code spans and URLs are skipped so `#include` and `page#anchor` stay quiet.
+std::vector<std::string> NoteStore::extractTags(const std::string& content) {
+    std::vector<std::string> tags;
+    bool inFence = false;
+    size_t pos = 0;
+    while (pos <= content.size()) {
+        size_t eol = content.find('\n', pos);
+        if (eol == std::string::npos) eol = content.size();
+        std::string line = content.substr(pos, eol - pos);
+        pos = eol + 1;
+
+        size_t f = line.find_first_not_of(" \t");
+        if (f != std::string::npos && line.compare(f, 3, "```") == 0) { inFence = !inFence; continue; }
+        if (inFence) continue;
+
+        bool inCode = false;
+        for (size_t i = 0; i < line.size(); ++i) {
+            if (line[i] == '`') { inCode = !inCode; continue; }
+            if (inCode || line[i] != '#') continue;
+            if (i > 0 && (std::isalnum((unsigned char)line[i - 1]) || line[i - 1] == '/' ||
+                          line[i - 1] == '&' || line[i - 1] == '_')) continue;
+            size_t j = i + 1;
+            std::string tag;
+            while (j < line.size() && (std::isalnum((unsigned char)line[j]) || line[j] == '_' ||
+                                       line[j] == '-' || line[j] == '/')) {
+                tag += line[j];
+                ++j;
+            }
+            // A lone "#" is not a tag, and a trailing slash is not either.
+            if (tag.empty() || tag.back() == '/') continue;
+            if (std::find(tags.begin(), tags.end(), tag) == tags.end()) tags.push_back(tag);
+            i = j - 1;
+        }
+    }
+    return tags;
+}
+
+// Creates notes/Daily/YYYY-MM-DD.md if it is missing and returns its id.
+int NoteStore::createDailyNote() {
+    if (!g_db) return -1;
+
+    std::time_t now = std::time(nullptr);
+    char day[16];
+    std::strftime(day, sizeof(day), "%Y-%m-%d", std::localtime(&now));
+    std::string title = std::string("Daily ") + day;
+    std::string filePath = std::string("Daily/") + day + ".md";
+
+    // Already there? Return the existing row.
+    sqlite3_stmt* stmt = nullptr;
+    const char* findSql = "SELECT id FROM notes WHERE filepath = ?;";
+    if (sqlite3_prepare_v2(g_db, findSql, -1, &stmt, nullptr) == SQLITE_OK) {
+        sqlite3_bind_text(stmt, 1, filePath.c_str(), -1, SQLITE_TRANSIENT);
+        if (sqlite3_step(stmt) == SQLITE_ROW) {
+            int id = sqlite3_column_int(stmt, 0);
+            sqlite3_finalize(stmt);
+            return id;
+        }
+        sqlite3_finalize(stmt);
+    }
+
+    char pretty[32];
+    std::strftime(pretty, sizeof(pretty), "%A, %d %B %Y", std::localtime(&now));
+    std::string content = "# " + title + "\n\n*" + pretty + "*\n\n#daily\n\n## Notes\n\n## Tasks\n\n- [ ] \n";
+
+    if (!FileIO::saveNote(filePath, content)) return -1;
+    int id = insertNoteRow(title, content, filePath, getCurrentTime());
+    if (id > 0) refreshLinksForTitle(title);
+    return id;
+}
+
 
 Note NoteStore::getNote(int id) {
     Note note{-1, "", "", "", ""};
@@ -519,4 +597,76 @@ std::vector<NoteLink> NoteStore::getAllLinks() {
         sqlite3_finalize(stmt);
     }
     return links;
+}
+
+// Folder names (directory prefixes under notes/), e.g. ["Daily", "Project"].
+// Root notes (no folder) are not listed here.
+std::vector<std::string> NoteStore::listFolderNames() {
+    std::vector<std::string> names;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory("notes", ec)) return names;
+
+    fs::directory_iterator it("notes", ec);
+    if (ec) return names;
+
+    for (const auto& entry : it) {
+        std::error_code fec;
+        if (entry.is_directory(fec) && !fec) {
+            names.push_back(entry.path().filename().string());
+        }
+    }
+    std::sort(names.begin(), names.end());
+    return names;
+}
+
+bool NoteStore::createFolder(const std::string& folderName) {
+    if (folderName.empty()) return false;
+    // Reject path-separators and Windows-forbidden characters so names cannot
+    // escape notes/ or create illegal directory names.
+    const std::string forbidden = "\\/:*?\"<>|.";
+    if (folderName.find_first_of(forbidden) != std::string::npos) return false;
+    if (folderName == "." || folderName == "..") return false;
+
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    std::filesystem::create_directories("notes/" + folderName, ec);
+    return !ec;
+}
+
+// Moves an existing note into a folder: notes/<filePath> -> notes/<targetFolder>/<name.md>.
+bool NoteStore::moveNoteToFolder(int noteId, const std::string& targetFolder) {
+    if (!g_db) return false;
+    Note note = getNote(noteId);
+    if (note.id == -1) return false;
+    if (targetFolder.empty()) return false;
+
+    // Build the destination filename inside the target folder.
+    std::string fileName = note.filePath;
+    const size_t slash = fileName.find_last_of("/");
+    if (slash != std::string::npos) fileName = fileName.substr(slash + 1);
+
+    // Do not collide with an existing note already in that folder with this name.
+    std::string destPath = targetFolder + "/" + fileName;
+    if (filePathTaken(destPath, noteId)) return false;
+
+    std::string oldFullPath = "notes/" + note.filePath;
+    std::string newFullPath = "notes/" + destPath;
+
+    // Rename on disk only if source and destination actually differ.
+    if (oldFullPath != newFullPath) {
+        std::error_code ec;
+        std::filesystem::rename(oldFullPath, newFullPath, ec);
+        if (ec) return false;
+    }
+
+    // Persist the new filepath.
+    const char* sql = "UPDATE notes SET filepath=? WHERE id=?;";
+    sqlite3_stmt* stmt = nullptr;
+    if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) != SQLITE_OK) return false;
+    sqlite3_bind_text(stmt, 1, destPath.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 2, noteId);
+    int rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    return rc == SQLITE_DONE;
 }

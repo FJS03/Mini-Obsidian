@@ -175,11 +175,15 @@ def code_block(doc, text, size=8):
 
 
 def cover(doc):
-    para(doc, "A project", size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=2)
-    para(doc, C.TITLE, size=17, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=2)
-    doc.add_paragraph()
-    para(doc, C.COURSE, size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=2)
-    doc.add_paragraph()
+    para(doc, "A project", size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=16)
+    para(doc, C.TITLE, size=17, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=16)
+    logo_path = os.path.join(ASSETS, "bubt-logo.png")
+    if os.path.exists(logo_path):
+        p = doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(16)
+        p.add_run().add_picture(logo_path, width=Inches(1.5))
+    para(doc, C.COURSE, size=12, align=WD_ALIGN_PARAGRAPH.CENTER, spacing=1.0, space_after=32)
     para(doc, "SUBMITTED BY", size=11, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
 
     t = doc.add_table(rows=1, cols=3)
@@ -200,6 +204,10 @@ def cover(doc):
             run.font.size = Pt(12)
             run.font.name = BODY
 
+    doc.add_paragraph()
+    doc.add_paragraph()
+    doc.add_paragraph()
+    doc.add_paragraph()
     doc.add_paragraph()
     para(doc, "SUPERVISED BY:", size=11, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=2)
     para(doc, C.SUPERVISOR, size=12, align=WD_ALIGN_PARAGRAPH.LEFT, spacing=1.0, space_after=0)
