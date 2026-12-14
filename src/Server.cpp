@@ -294,6 +294,36 @@ void Server::run(int port) {
             res.set_content("{\"error\":\"could not create folder\"}", "application/json");
         }
     });
+     
+    svr.Post("/api/folders/rename", [](const httplib::Request& req, httplib::Response& res) {
+        std::string oldName, newName;
+        if (!jsonStringField(req.body, "oldName", oldName) || !jsonStringField(req.body, "newName", newName)) {
+            res.status = 400;
+            res.set_content("{\"error\":\"oldName and newName required\"}", "application/json");
+            return;
+        }
+        if (NoteStore::renameFolder(oldName, newName)) {
+            res.set_content("{\"ok\":true}", "application/json");
+        } else {
+            res.status = 500;
+            res.set_content("{\"error\":\"rename failed\"}", "application/json");
+        }
+    });
+     
+    svr.Post("/api/folders/delete", [](const httplib::Request& req, httplib::Response& res) {
+        std::string name;
+        if (!jsonStringField(req.body, "name", name)) {
+            res.status = 400;
+            res.set_content("{\"error\":\"name required\"}", "application/json");
+            return;
+        }
+        if (NoteStore::deleteFolder(name)) {
+            res.set_content("{\"ok\":true}", "application/json");
+        } else {
+            res.status = 500;
+            res.set_content("{\"error\":\"delete failed (folder may not be empty)\"}", "application/json");
+        }
+    });
     
     // Standalone HTML export: one file, inline CSS, no script, no network.
     svr.Get(R"(/api/export/(\d+)/html)", [](const httplib::Request& req, httplib::Response& res) {

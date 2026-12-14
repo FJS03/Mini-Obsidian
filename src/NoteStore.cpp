@@ -670,3 +670,52 @@ bool NoteStore::moveNoteToFolder(int noteId, const std::string& targetFolder) {
     sqlite3_finalize(stmt);
     return rc == SQLITE_DONE;
 }
+
+bool NoteStore::renameFolder(const std::string& oldName, const std::string& newName) {
+    if (oldName.empty() || newName.empty()) return false;
+    if (oldName == newName) return true;
+    // Reject path separators and forbidden chars in new name
+    const std::string forbidden = "\\/:*?\"<>|.";
+    if (newName.find_first_of(forbidden) != std::string::npos) return false;
+    if (newName == "." || newName == "..") return false;
+
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (!fs::is_directory("notes/" + oldName, ec)) return false;
+    if (fs::exists("notes/" + newName, ec)) return false;
+
+    // Rename directory on disk
+    fs::rename("notes/" + oldName, "notes/" + newName, ec);
+    if (ec) return false;
+
+    // Update all note filepaths in database
+    auto notes = listAllNotes();
+    for (const auto& n : notes) {
+        if (n.filePath.rfind(oldName + "/", 0) == 0) {
+            std::string newFilePath = newName + "/" + n.filePath.substr(oldName.size() + 1);
+            const char* sql = "UPDATE notes SET filepath=? WHERE id=?;";
+            sqlite3_stmt* stmt = nullptr;
+            if (sqlite3_prepare_v2(g_db, sql, -1, &stmt, nullptr) == SQLITE_OK) {
+                sqlite3_bind_text(stmt, 1, newFilePath.c_str(), -1, SQLITE_TRANSIENT);
+                sqlite3_bind_int(stmt, 2, n.id);
+                sqlite3_step(stmt);
+                sqlite3_finalize(stmt);
+            }
+        }
+    }
+    return true;
+}
+
+bool NoteStore::deleteFolder(const std::string& folderName) {
+    if (folderName.empty()) return false;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    // Must be empty (no notes in folder)
+    auto notes = listAllNotes();
+    for (const auto& n : notes) {
+        if (n.filePath.rfind(folderName + "/", 0) == 0) return false;
+    }
+    // Remove directory if empty
+    fs::remove("notes/" + folderName, ec);
+    return !ec;
+}

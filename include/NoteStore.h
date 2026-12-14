@@ -60,4 +60,8 @@ public:
     static bool createFolder(const std::string& folderName);
     // Moves a note into a folder: new filePath "folder/name.md".
     static bool moveNoteToFolder(int noteId, const std::string& targetFolder);
+    // Renames a folder: renames directory and updates all note filepaths.
+    static bool renameFolder(const std::string& oldName, const std::string& newName);
+    // Deletes an empty folder (directory only, must have no notes).
+    static bool deleteFolder(const std::string& folderName);
 };
