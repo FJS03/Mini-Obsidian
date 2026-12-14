@@ -3,8 +3,11 @@
 #include <cassert>
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include "../include/NoteStore.h"
 #include "../include/PdfExport.h"
+#include "../include/DocxExport.h"
 #include "../include/PreviewEngine.h"
 #include "../include/SimpleJson.h"
 #include "../include/FileIO.h"
@@ -307,6 +310,42 @@ int main() {
         fs::remove_all("notes/nest_x");
 
         std::cout << "[PASS] 20. Deeper folder nesting (a/b/c.md create, move, update, list, rename, delete, import)" << std::endl;
+    }
+
+    // 21. Manual ZIP+XML DOCX export
+    {
+        const std::string testDocx = "test_output.docx";
+        fs::remove(testDocx);
+        const std::string md =
+            "# Heading One\n"
+            "Paragraph with **bold**, *italic*, `code`, ~~old~~, [[Wiki|Alias]], and <tag>&text.\n\n"
+            "- [x] Done task\n"
+            "- Plain bullet\n"
+            "1. First item\n\n"
+            "> Quoted line\n\n"
+            "```cpp\nint x = 1 & 2;\n```\n\n"
+            "| Key | Val |\n"
+            "| --- | --- |\n"
+            "| A | B |\n";
+        assert(DocxExport::exportNoteToDocx("Docx <Test> & Title", md, testDocx) && "DOCX export failed");
+        assert(fs::exists(testDocx) && fs::file_size(testDocx) > 100 && "DOCX file empty or missing");
+
+        std::ifstream f(testDocx, std::ios::binary);
+        std::ostringstream ss;
+        ss << f.rdbuf();
+        std::string raw = ss.str();
+        assert(raw.size() >= 26 && raw[0] == 'P' && raw[1] == 'K' && raw[2] == 3 && raw[3] == 4 && "Missing PKZIP local header");
+        assert(raw.find("PK\x05\x06") != std::string::npos && "Missing PKZIP EOCD");
+        assert(raw.find("[Content_Types].xml") != std::string::npos && "Missing [Content_Types].xml");
+        assert(raw.find("_rels/.rels") != std::string::npos && "Missing _rels/.rels");
+        assert(raw.find("word/_rels/document.xml.rels") != std::string::npos && "Missing document.xml.rels");
+        assert(raw.find("word/styles.xml") != std::string::npos && "Missing word/styles.xml");
+        assert(raw.find("word/document.xml") != std::string::npos && "Missing word/document.xml");
+        assert(raw.find("&lt;tag&gt;&amp;text") != std::string::npos && "Body XML not escaped");
+        assert(raw.find("Docx &lt;Test&gt; &amp; Title") != std::string::npos && "Title XML not escaped");
+        f.close();
+        fs::remove(testDocx);
+        std::cout << "[PASS] 21. Export Note to DOCX (manual PKZIP + OOXML)" << std::endl;
     }
 
     NoteStore::closeDatabase();

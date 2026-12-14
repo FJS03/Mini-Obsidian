@@ -2,6 +2,7 @@
 #include "../include/NoteStore.h"
 #include "../include/PreviewEngine.h"
 #include "../include/PdfExport.h"
+#include "../include/DocxExport.h"
 #include "../include/SimpleJson.h"
 #include <httplib.h>
 #include <iostream>
@@ -25,6 +26,14 @@ static std::string htmlEscape(const std::string& s) {
         }
     }
     return out;
+}
+
+static std::string sanitizeExportName(const std::string& title) {
+    std::string out = title;
+    for (char& c : out) {
+        if ((unsigned char)c < 32 || std::string("<>:\"/\\|?*").find(c) != std::string::npos) c = '_';
+    }
+    return out.empty() ? "note" : out;
 }
 
 
@@ -218,14 +227,23 @@ void Server::run(int port) {
         int id = std::stoi(req.matches[1].str());
         Note n = NoteStore::getNote(id);
         if (n.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
-        std::string pdfName = n.title;
-        for (char& c : pdfName) {
-            if ((unsigned char)c < 32 || std::string("<>:\"/\\|?*").find(c) != std::string::npos) c = '_';
-        }
-        if (pdfName.empty()) pdfName = "note";
-        std::string pdfFilename = pdfName + ".pdf";
+        std::string pdfFilename = sanitizeExportName(n.title) + ".pdf";
         if (PdfExport::exportNoteToPdf(n.title, n.content, pdfFilename)) {
             res.set_content("{\"ok\":true,\"file\":\"" + jsonEscape(pdfFilename) + "\"}", "application/json");
+        } else {
+            res.status = 500;
+            res.set_content("{\"error\":\"export failed\"}", "application/json");
+        }
+    });
+
+    // Manual ZIP+OOXML DOCX export (no external dependencies).
+    svr.Get(R"(/api/export/(\d+)/docx)", [](const httplib::Request& req, httplib::Response& res) {
+        int id = std::stoi(req.matches[1].str());
+        Note n = NoteStore::getNote(id);
+        if (n.id == -1) { res.status = 404; res.set_content("{\"error\":\"not found\"}", "application/json"); return; }
+        std::string docxFilename = sanitizeExportName(n.title) + ".docx";
+        if (DocxExport::exportNoteToDocx(n.title, n.content, docxFilename)) {
+            res.set_content("{\"ok\":true,\"file\":\"" + jsonEscape(docxFilename) + "\"}", "application/json");
         } else {
             res.status = 500;
             res.set_content("{\"error\":\"export failed\"}", "application/json");
@@ -363,12 +381,7 @@ void Server::run(int port) {
             "@media print{body{max-width:none;padding:0}}\n"
             "</style>\n</head>\n<body>\n" + body + "\n</body>\n</html>\n";
 
-        std::string base = n.title;
-        for (char& c : base) {
-            if ((unsigned char)c < 32 || std::string("<>:\"/\\|?*").find(c) != std::string::npos) c = '_';
-        }
-        if (base.empty()) base = "note";
-        std::string filename = base + ".html";
+        std::string filename = sanitizeExportName(n.title) + ".html";
         std::ofstream out(filename, std::ios::binary);
         if (!out) { res.status = 500; res.set_content("{\"error\":\"write failed\"}", "application/json"); return; }
         out << doc;
@@ -385,7 +398,10 @@ void Server::run(int port) {
         std::ifstream f(name, std::ios::binary);
         std::ostringstream ss; ss << f.rdbuf();
         const bool isHtml = name.size() > 5 && name.compare(name.size() - 5, 5, ".html") == 0;
-        res.set_content(ss.str(), isHtml ? "text/html" : "application/pdf");
+        const bool isDocx = name.size() > 5 && name.compare(name.size() - 5, 5, ".docx") == 0;
+        const char* mime = isHtml ? "text/html"
+            : (isDocx ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf");
+        res.set_content(ss.str(), mime);
         res.set_header("Content-Disposition", "attachment; filename=\"" + name + "\"");
     });
 

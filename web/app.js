@@ -728,6 +728,7 @@
     { id: 'settings', label: 'Open settings', hint: 'Ctrl ,', icon: 'gear', run: () => openSettings() },
     { id: 'help', label: 'Open help and guide', hint: 'F1', icon: 'help', run: () => openHelp() },
     { id: 'export-pdf', label: 'Export as PDF', hint: '', icon: 'export', run: () => doExport('pdf') },
+    { id: 'export-docx', label: 'Export as DOCX', hint: '', icon: 'export', run: () => doExport('docx') },
     { id: 'export-html', label: 'Export as HTML', hint: '', icon: 'export', run: () => doExport('html') },
     { id: 'export-md', label: 'Export as Markdown to clipboard', hint: '', icon: 'export', run: () => doExport('md') },
     { id: 'close', label: 'Close current tab', hint: 'Ctrl W', icon: 'close', run: () => closeTab(S.active) },
@@ -906,18 +907,18 @@
     const t = activeTab();
     if (!t || t.id == null) { toast('Save the note first.', 'error'); return; }
 
+    const endpoints = {
+      pdf: '/api/export/' + t.id,
+      docx: '/api/export/' + t.id + '/docx',
+      html: '/api/export/' + t.id + '/html',
+    };
+    const ep = endpoints[format];
+    if (!ep) return;
     try {
-      if (format === 'pdf') {
-        const res = await api('/api/export/' + t.id);
-        if (!res.file) { toast('PDF export failed.', 'error'); return; }
-        download('/download/' + encodeURIComponent(res.file), res.file);
-        toast('Exported ' + res.file);
-      } else {
-        const res = await api('/api/export/' + t.id + '/html');
-        if (!res.file) { toast('HTML export failed.', 'error'); return; }
-        download('/download/' + encodeURIComponent(res.file), res.file);
-        toast('Exported ' + res.file);
-      }
+      const res = await api(ep);
+      if (!res.file) { toast(format.toUpperCase() + ' export failed.', 'error'); return; }
+      download('/download/' + encodeURIComponent(res.file), res.file);
+      toast('Exported ' + res.file);
     } catch (e) {
       toast('Export failed: ' + e.message, 'error');
     }
