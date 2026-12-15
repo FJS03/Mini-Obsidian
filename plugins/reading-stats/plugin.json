@@ -1,0 +1,7 @@
+{
+  "id": "reading-stats",
+  "name": "Reading Stats",
+  "version": "1.0.0",
+  "description": "Reports words, headings, links, and estimated reading time, or inserts a TOC.",
+  "entry": "main.js"
+}

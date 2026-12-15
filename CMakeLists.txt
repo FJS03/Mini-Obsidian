@@ -36,6 +36,7 @@ add_executable(mini_obsidian
     src/PreviewEngine.cpp
     src/PdfExport.cpp
     src/DocxExport.cpp
+    src/PluginLoader.cpp
     src/Server.cpp
     $<TARGET_OBJECTS:app_icon>
 )
@@ -48,5 +49,6 @@ add_executable(run_tests
     src/PreviewEngine.cpp
     src/PdfExport.cpp
     src/DocxExport.cpp
+    src/PluginLoader.cpp
 )
 target_link_libraries(run_tests PRIVATE sqlite3)

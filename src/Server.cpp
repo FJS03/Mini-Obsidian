@@ -3,6 +3,7 @@
 #include "../include/PreviewEngine.h"
 #include "../include/PdfExport.h"
 #include "../include/DocxExport.h"
+#include "../include/PluginLoader.h"
 #include "../include/SimpleJson.h"
 #include <httplib.h>
 #include <iostream>
@@ -47,6 +48,11 @@ void Server::run(int port) {
     } else {
         std::cerr << "web/index.html is missing — run this from the project folder." << std::endl;
     }
+
+    // Revalidate static files every load so UI edits show up without a hard refresh.
+    svr.set_post_routing_handler([](const httplib::Request&, httplib::Response& res) {
+        res.set_header("Cache-Control", "no-cache");
+    });
 
     svr.Get("/api/health", [](const httplib::Request&, httplib::Response& res) {
         res.set_content("{\"status\":\"ok\"}", "application/json");
@@ -410,6 +416,33 @@ void Server::run(int port) {
         if (!f) { res.status = 404; res.set_content("no icon", "text/plain"); return; }
         std::ostringstream ss; ss << f.rdbuf();
         res.set_content(ss.str(), "image/svg+xml");
+    });
+
+    // Lists discovered plugins under plugins/<id>/plugin.json.
+    svr.Get("/api/plugins", [](const httplib::Request&, httplib::Response& res) {
+        auto list = PluginLoader::listPlugins();
+        std::string json = "[";
+        for (size_t i = 0; i < list.size(); ++i) {
+            if (i) json += ",";
+            json += "{\"id\":\"" + jsonEscape(list[i].id) + "\""
+                    ",\"name\":\"" + jsonEscape(list[i].name) + "\""
+                    ",\"version\":\"" + jsonEscape(list[i].version) + "\""
+                    ",\"description\":\"" + jsonEscape(list[i].description) + "\"}";
+        }
+        json += "]";
+        res.set_content(json, "application/json");
+    });
+
+    // Serves a validated plugin script for sandboxed browser execution.
+    svr.Get(R"(/api/plugins/([A-Za-z0-9_-]+)/code)", [](const httplib::Request& req, httplib::Response& res) {
+        std::string id = req.matches[1].str();
+        std::string code;
+        if (!PluginLoader::readPluginCode(id, code)) {
+            res.status = 404;
+            res.set_content("{\"error\":\"plugin not found\"}", "application/json");
+            return;
+        }
+        res.set_content(code, "text/javascript; charset=utf-8");
     });
 
     std::cout << "Mini-Obsidian running at http://127.0.0.1:" << port << std::endl;

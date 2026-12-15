@@ -37,13 +37,98 @@
   function toast(message, kind) {
     const host = $('#toasts');
     const el = document.createElement('div');
-    el.className = 'toast' + (kind === 'error' ? ' is-error' : '');
+    el.className = 'toast' + (kind === 'error' ? ' is-error' : kind === 'ok' ? ' is-ok' : '');
     el.textContent = message;
     host.appendChild(el);
     setTimeout(() => {
       el.classList.add('is-leaving');
       setTimeout(() => el.remove(), 200);
     }, 3200);
+  }
+
+  // ---------------------------------------------------------------- dialogs
+
+  const DIALOG = { onDismiss: null };
+
+  // One reusable modal for prompts, pickers and confirmations. Actions call
+  // onClick; returning false keeps the dialog open (useful for validation).
+  function openDialog(opts) {
+    DIALOG.onDismiss = opts.onDismiss || null;
+    $('#dialogTitle').textContent = opts.title || '';
+    $('#dialogBody').innerHTML = opts.bodyHtml || '';
+    const host = $('#dialogActions');
+    host.innerHTML = '';
+    (opts.actions || []).forEach((a) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = a.kind === 'primary' ? 'btn-primary' : a.kind === 'danger' ? 'btn-primary btn-danger' : 'btn-ghost';
+      btn.textContent = a.label;
+      btn.addEventListener('click', async () => {
+        const keep = a.onClick ? await a.onClick() : undefined;
+        if (keep !== false) closeDialog(false);
+      });
+      host.appendChild(btn);
+    });
+    $('#dialogOverlay').hidden = false;
+    const focusEl = $('#dialogBody input, #dialogBody .dialog-choice, #dialogActions .btn-primary');
+    if (focusEl) requestAnimationFrame(() => focusEl.focus());
+    if (opts.onMount) opts.onMount();
+  }
+
+  function closeDialog(dismissed) {
+    const overlay = $('#dialogOverlay');
+    if (!overlay || overlay.hidden) return;
+    overlay.hidden = true;
+    const fn = DIALOG.onDismiss;
+    DIALOG.onDismiss = null;
+    if (dismissed && fn) fn();
+  }
+
+  function confirmDialog(opts) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (v) => { if (settled) return; settled = true; resolve(v); };
+      openDialog({
+        title: opts.title,
+        bodyHtml: opts.bodyHtml,
+        onDismiss: () => finish(false),
+        actions: [
+          { label: opts.cancelLabel || 'Cancel', kind: 'ghost', onClick: () => { finish(false); } },
+          { label: opts.confirmLabel || 'Confirm', kind: opts.danger ? 'danger' : 'primary', onClick: () => { finish(true); } },
+        ],
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- context menu
+
+  function closeCtxMenu() {
+    const m = $('#ctxMenu');
+    if (m) m.remove();
+  }
+
+  function openCtxMenu(x, y, items) {
+    closeCtxMenu();
+    const el = document.createElement('div');
+    el.className = 'ctx-menu';
+    el.id = 'ctxMenu';
+    el.innerHTML = items.map((it, i) => {
+      if (it.sep) return '<div class="ctx-sep"></div>';
+      if (it.head) return '<div class="ctx-head">' + esc(it.label) + '</div>';
+      return '<button type="button" class="ctx-item' + (it.danger ? ' is-danger' : '') + '" data-ci="' + i + '">' +
+        icon(it.icon || 'note') + '<span>' + esc(it.label) + '</span></button>';
+    }).join('');
+    document.body.appendChild(el);
+    const r = el.getBoundingClientRect();
+    el.style.left = Math.max(8, Math.min(x, window.innerWidth - r.width - 8)) + 'px';
+    el.style.top = Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) + 'px';
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ci]');
+      if (!b) return;
+      const it = items[parseInt(b.dataset.ci, 10)];
+      closeCtxMenu();
+      if (it && it.run) it.run();
+    });
   }
 
   // ---------------------------------------------------------------- state
@@ -402,6 +487,16 @@
     $('#countFolders').textContent = totalFolders ? String(totalFolders) : '';
     $('#countTags').textContent = S.tags.length ? String(S.tags.length) : '';
     $('#countNotes').textContent = S.notes.length ? String(S.notes.length) : '';
+
+    const chipHost = $('#sideFilter');
+    if (chipHost) {
+      chipHost.hidden = !S.filter;
+      if (S.filter) {
+        const label = S.filter.kind === 'tag' ? '#' + S.filter.value : (S.filter.value || 'All notes');
+        chipHost.innerHTML = '<button type="button" class="filter-chip" id="btnClearFilter" title="Clear filter">' +
+          icon('filter') + '<span>' + esc(label) + '</span>' + icon('close') + '</button>';
+      }
+    }
   }
 
   function renderSideFoot() {
@@ -426,7 +521,8 @@
         '<span class="tab-label">' + esc(tabLabel(t)) + '</span>' +
         '<button class="tab-close" data-close="' + i + '" aria-label="Close ' + esc(tabLabel(t)) + '">' + icon('close') + '</button>' +
         '</div>';
-    }).join('');
+    }).join('') +
+      (S.tabs.length ? '<button class="tab-add" type="button" data-tab-add="1" title="New note (Ctrl+T)" aria-label="New note">' + icon('plus') + '</button>' : '');
     const cur = $('.tab.is-active', strip);
     if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     persistTabs();
@@ -475,6 +571,9 @@
     S.active = at;
     pushHistory(id);
     renderTabs(); renderEditor(); renderSidebar(); renderSideFoot();
+    if (window.MiniPlugins) {
+      window.MiniPlugins.notifyNoteOpen({ id: note.id, title: note.title, content: note.content, filePath: note.filePath || '' });
+    }
   }
 
   function newNote(opts) {
@@ -502,7 +601,19 @@
   function closeTab(i, force) {
     const tab = S.tabs[i];
     if (!tab) return;
-    if (tab.dirty && !force && !confirm('“' + tabLabel(tab) + '” has unsaved changes. Close it anyway?')) return;
+    if (tab.dirty && !force) {
+      confirmDialog({
+        title: 'Close unsaved note?',
+        bodyHtml: '<p><strong>' + esc(tabLabel(tab)) + '</strong> has unsaved changes. Closing it now discards them.</p>',
+        confirmLabel: 'Discard and close',
+        danger: true,
+      }).then((ok) => {
+        if (!ok) return;
+        const idx = S.tabs.indexOf(tab);
+        if (idx >= 0) closeTab(idx, true);
+      });
+      return;
+    }
     S.tabs.splice(i, 1);
     if (!S.tabs.length) S.active = -1;
     else if (S.active >= S.tabs.length) S.active = S.tabs.length - 1;
@@ -535,6 +646,14 @@
 
     $('#btnExport').disabled = empty;
     if (empty) {
+      const recentHost = $('#emptyRecent');
+      if (recentHost) {
+        const recent = S.notes.slice(0, 6);
+        recentHost.innerHTML = recent.length
+          ? '<span class="empty-recent-label">Recent notes</span>' + recent.map((n) =>
+            '<button type="button" class="empty-note-chip" data-recent="' + n.id + '">' + icon('note') + esc(n.title) + '</button>').join('')
+          : '';
+      }
       $('#preview').innerHTML = '';
       renderRail(null);
       updateStatus();
@@ -668,17 +787,29 @@
     }
   }
 
+  async function deleteNoteById(noteId) {
+    const note = S.notes.find((n) => n.id === noteId);
+    const label = note ? note.title : 'This note';
+    const ok = await confirmDialog({
+      title: 'Delete note?',
+      bodyHtml: '<p><strong>' + esc(label) + '</strong> will be removed from disk. This cannot be undone.</p>',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await api('/api/notes/' + noteId, { method: 'DELETE' });
+      const idx = S.tabs.findIndex((t) => t.id === noteId);
+      if (idx >= 0) { S.tabs[idx].dirty = false; closeTab(idx, true); }
+      await loadNotes();
+      toast('Deleted “' + label + '”', 'ok');
+    } catch (e) { toast('Delete failed.', 'error'); }
+  }
+
   async function deleteNote() {
     const tab = activeTab();
     if (!tab || tab.id == null) { toast('Save the note before deleting it.'); return; }
-    if (!confirm('Delete “' + tabLabel(tab) + '”? This removes the file from disk.')) return;
-    try {
-      await api('/api/notes/' + tab.id, { method: 'DELETE' });
-      tab.dirty = false;
-      closeTab(S.active, true);
-      await loadNotes();
-      toast('Deleted');
-    } catch (e) { toast('Delete failed.', 'error'); }
+    await deleteNoteById(tab.id);
   }
 
   // ---------------------------------------------------------------- rail
@@ -802,35 +933,58 @@
   ];
 
   const PAL = { items: [], current: 0, query: '' };
+  const PAL_GROUPS = { note: 'Notes', action: 'Actions', plugin: 'Plugins' };
 
   function paletteItems(q) {
-    const out = [];
+    const notes = [], actions = [], plugins = [];
     for (const a of ACTIONS) {
       const m = fuzzy(q, a.label);
       if (!m) continue;
-      out.push({ kind: 'action', label: a.label, hint: a.hint, icon: a.icon, idx: m.idx, score: m.score + 20, run: a.run });
+      actions.push({ group: 'action', label: a.label, kind: a.hint || 'action', icon: a.icon, idx: m.idx, score: m.score + 20, run: a.run });
+    }
+    const pluginCmds = window.MiniPlugins ? window.MiniPlugins.commands() : [];
+    for (const c of pluginCmds) {
+      const m = fuzzy(q, c.label);
+      if (!m) continue;
+      plugins.push({ group: 'plugin', label: c.label, kind: 'plugin', icon: 'plug', idx: m.idx, score: m.score + 16, run: c.run });
     }
     for (const n of S.notes) {
       const m = fuzzy(q, n.title);
       if (!m) continue;
-      out.push({ kind: 'note', label: n.title, icon: 'note', idx: m.idx, score: m.score + 10, run: () => openNote(n.id) });
+      const folder = folderOf(n);
+      notes.push({ group: 'note', label: n.title, kind: folder || 'note', icon: 'note', idx: m.idx, score: m.score + 10, run: () => openNote(n.id) });
     }
-    out.sort((a, b) => b.score - a.score);
-    return out.slice(0, FUZZY_MAX);
+    if (!q) {
+      // With no query, show the useful order: notes, then commands, then plugins.
+      return notes.concat(actions, plugins).slice(0, FUZZY_MAX);
+    }
+    const all = notes.concat(actions, plugins);
+    all.sort((a, b) => b.score - a.score);
+    return all.slice(0, FUZZY_MAX);
   }
 
   function renderPalette() {
     const list = $('#paletteList');
+    const count = $('#paletteCount');
+    if (count) count.textContent = PAL.items.length ? PAL.items.length + (PAL.items.length === 1 ? ' result' : ' results') : '';
     if (!PAL.items.length) {
-      list.innerHTML = '<li class="palette-empty">Nothing matches “' + esc(PAL.query) + '”.</li>';
+      list.innerHTML = '<li class="palette-empty"><strong>No matches</strong><br>Try another word, or a command such as “new note”.</li>';
       return;
     }
-    list.innerHTML = PAL.items.map((it, i) => {
-      const kind = it.kind === 'note' ? 'note' : (it.hint || '');
-      return '<li class="palette-item' + (i === PAL.current ? ' is-current' : '') + '" role="option" data-i="' + i + '" aria-selected="' + (i === PAL.current) + '">' +
-        icon(it.icon) + '<span class="pi-label">' + markMatches(it.label, it.idx) + '</span>' +
-        '<span class="pi-kind">' + esc(kind) + '</span></li>';
-    }).join('');
+    const grouped = !PAL.query;
+    let html = '';
+    let lastGroup = '';
+    PAL.items.forEach((it, i) => {
+      if (grouped && it.group !== lastGroup) {
+        lastGroup = it.group;
+        html += '<li class="palette-group" role="presentation">' + PAL_GROUPS[it.group] + '</li>';
+      }
+      html += '<li class="palette-item' + (i === PAL.current ? ' is-current' : '') + '" role="option" data-i="' + i + '" aria-selected="' + (i === PAL.current) + '">' +
+        '<span class="pi-ico">' + icon(it.icon) + '</span>' +
+        '<span class="pi-label">' + markMatches(it.label, it.idx) + '</span>' +
+        (it.kind ? '<span class="pi-kind">' + esc(it.kind) + '</span>' : '') + '</li>';
+    });
+    list.innerHTML = html;
     const cur = list.querySelector('.is-current');
     if (cur) cur.scrollIntoView({ block: 'nearest' });
   }
@@ -843,7 +997,8 @@
     $('#paletteInput').value = '';
     PAL.items = paletteItems('');
     renderPalette();
-    $('#paletteFoot').innerHTML = '<span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span>';
+    $('#paletteFoot').innerHTML = '<span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span><span class="pf-spacer"></span><span id="paletteCount"></span>';
+    renderPalette();
     requestAnimationFrame(() => $('#paletteInput').focus());
   }
 
@@ -870,19 +1025,50 @@
     if (value != null) el.value = value;
   }
 
-  function updateSwatch() {
-    const theme = themeById(S.settings.theme);
-    const p = (theme && theme[resolvedMode()]) || (theme && theme.dark);
-    if (!p) return;
-    const swatch = $('#themeSwatch');
-    const chips = [p.bg, p.raised, p.accent, p.text];
-    Array.from(swatch.children).forEach((el, i) => { el.style.background = chips[i]; });
+  function renderThemeGrid() {
+    const host = $('#themeGrid');
+    if (!host) return;
+    const mode = resolvedMode();
+    host.innerHTML = themes().map((t) => {
+      const p = t[mode] || t.dark || {};
+      const active = t.id === S.settings.theme;
+      return '<button type="button" class="theme-card' + (active ? ' is-active' : '') + '" data-theme-id="' + esc(t.id) + '" role="option" aria-selected="' + active + '" title="' + esc(t.name) + '">' +
+        '<span class="theme-prev" style="background:' + esc(p.bg || '') + '">' +
+          '<span class="tp-bar" style="background:' + esc(p.raised || '') + ';border-right:1px solid ' + esc(p.border || 'transparent') + '"></span>' +
+          '<span class="tp-dot" style="background:' + esc(p.accent || '') + '"></span>' +
+          '<span class="tp-line" style="background:' + esc(p.text || '') + '"></span>' +
+        '</span>' +
+        '<span class="theme-name"><span>' + esc(t.name) + '</span><span class="tn-check">' + icon('check') + '</span></span>' +
+      '</button>';
+    }).join('');
+    const meta = $('#themeMeta');
+    if (meta) meta.textContent = themes().length + ' themes';
   }
 
-  function openSettings() {
+  // Mirrors S.settings into every control in the settings window.
+  function syncSettingsUI() {
+    $$('#segScheme button').forEach((b) => {
+      const on = b.dataset.scheme === S.settings.scheme;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    renderThemeGrid();
+    if ($('#aboutStats')) {
+      const folderCount = S.folders.length;
+      $('#aboutStats').textContent = S.notes.length + ' notes · ' + folderCount + ' folders · ' + S.tags.length + ' tags';
+    }
+  }
+
+  function settingsTab(name) {
+    if (typeof name !== 'string') name = 'appearance';
+    $$('#settingsNav .settings-tab').forEach((t) => t.classList.toggle('is-active', t.dataset.settings === name));
+    $$('#settingsPanes .settings-pane').forEach((p) => p.classList.toggle('is-active', p.dataset.pane === name));
+    const panes = $('#settingsPanes');
+    if (panes) panes.scrollTop = 0;
+  }
+
+  function openSettings(tab) {
     $('#settingsOverlay').hidden = false;
-    $('#setScheme').value = S.settings.scheme;
-    fillSelect($('#setTheme'), themes().map((t) => ({ id: t.id, label: t.name })), S.settings.theme);
     fillSelect($('#setUiFont'), FONTS.ui, S.settings.uiFont);
     fillSelect($('#setMonoFont'), FONTS.mono, S.settings.monoFont);
     fillSelect($('#setReadFont'), FONTS.read, S.settings.readFont);
@@ -895,8 +1081,37 @@
     $('#valEditorSize').textContent = S.settings.editorSize + 'px';
     $('#valPreviewSize').textContent = S.settings.previewSize + 'px';
     $('#valTabSize').textContent = S.settings.tabSize;
-    updateSwatch();
-    $('#setScheme').focus();
+    syncSettingsUI();
+    renderPluginSettings();
+    settingsTab(tab || 'appearance');
+    requestAnimationFrame(() => {
+      const first = $('#settingsNav .is-active');
+      if (first) first.focus();
+    });
+  }
+
+  function renderPluginSettings() {
+    const host = $('#pluginList');
+    if (!host) return;
+    if (!window.MiniPlugins) {
+      host.innerHTML = '<div class="plugin-empty">Plugin host unavailable.</div>';
+      return;
+    }
+    const list = window.MiniPlugins.list();
+    if (!list.length) {
+      host.innerHTML = '<div class="plugin-empty">No plugins found in <code>plugins/</code>. Add one under <code>plugins/&lt;id&gt;/plugin.json</code> to get started.</div>';
+      return;
+    }
+    host.innerHTML = list.map((p) =>
+      '<div class="set-row">' +
+        '<div class="set-text"><span class="set-title">' + esc(p.name) + '</span>' +
+        '<span class="set-desc">' + esc(p.description || p.id) + '</span></div>' +
+        '<div class="plugin-meta">' +
+          '<span class="plugin-ver">v' + esc(p.version) + '</span>' +
+          '<button type="button" class="switch" role="switch" aria-checked="' + (!!p.enabled) + '" aria-label="Enable ' + esc(p.name) + '" data-plugin-toggle="' + esc(p.id) + '" data-enabled="' + p.enabled + '"><span></span></button>' +
+        '</div>' +
+      '</div>'
+    ).join('');
   }
 
   function closeSettings() { $('#settingsOverlay').hidden = true; }
@@ -905,7 +1120,7 @@
     S.settings.scheme = resolvedMode() === 'dark' ? 'light' : 'dark';
     saveSettings();
     applySettings();
-    if (!$('#settingsOverlay').hidden) $('#setScheme').value = S.settings.scheme;
+    if (!$('#settingsOverlay').hidden) syncSettingsUI();
     toast('Switched to ' + S.settings.scheme + ' mode');
   }
 
@@ -1025,23 +1240,52 @@
     }
   }
 
-  async function moveNoteToFolder(noteId) {
+  function moveNoteToFolder(noteId) {
     const note = S.notes.find((n) => n.id === noteId);
     if (!note) { toast('Save the note before moving it.'); return; }
     const current = folderOf(note);
-    const targetFolder = prompt('Move “' + note.title + '” to folder (e.g. a/b):', current);
-    if (targetFolder == null) return;
-    const trimmed = targetFolder.trim();
-    if (!trimmed) return;
-    try {
-      await jsonPost('/api/notes/' + noteId + '/move', { folder: trimmed });
-      openFolderAncestors(trimmed);
-      await loadNotes();
-      renderEditor();
-      toast('Moved to ' + trimmed);
-    } catch (e) {
-      toast('Move failed', 'error');
-    }
+    const folders = Array.from(new Set(S.folders)).sort((a, b) => a.localeCompare(b));
+    const chips = [''].concat(folders).map((f) =>
+      '<button type="button" class="dialog-chip" data-pick-folder="' + esc(f) + '">' + esc(f || 'Top level') + '</button>').join('');
+    openDialog({
+      title: 'Move note',
+      bodyHtml: '<p>Choose a folder for <strong>' + esc(note.title) + '</strong>, or type a path.</p>' +
+        '<input type="text" id="dialogFolderInput" value="' + esc(current) + '" placeholder="Folder path (e.g. a/b)" autocomplete="off" spellcheck="false">' +
+        (folders.length ? '<div class="dialog-chips">' + chips + '</div>' : '') +
+        '<p class="dialog-hint">Use slashes for nested folders. A new path creates the folder.</p>',
+      actions: [
+        { label: 'Cancel', kind: 'ghost' },
+        { label: 'Move', kind: 'primary', onClick: async () => {
+          const input = $('#dialogFolderInput');
+          const trimmed = (input.value || '').trim();
+          if (!trimmed) { toast('Enter a folder name first.', 'error'); input.focus(); return false; }
+          try {
+            await jsonPost('/api/notes/' + noteId + '/move', { folder: trimmed });
+            openFolderAncestors(trimmed);
+            await loadNotes();
+            renderEditor();
+            toast('Moved to ' + trimmed, 'ok');
+          } catch (e) {
+            toast('Move failed', 'error');
+            return false;
+          }
+          return undefined;
+        } },
+      ],
+      onMount() {
+        const input = $('#dialogFolderInput');
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); $('#dialogActions .btn-primary').click(); }
+        });
+        const chipBox = $('#dialogBody .dialog-chips');
+        if (chipBox) {
+          chipBox.addEventListener('click', (e) => {
+            const chip = e.target.closest('[data-pick-folder]');
+            if (chip) { input.value = chip.dataset.pickFolder; input.focus(); }
+          });
+        }
+      },
+    });
   }
 
   async function moveCurrentNoteToFolder() {
@@ -1051,6 +1295,87 @@
     const cur = activeTab();
     if (!cur || cur.id == null) return;
     await moveNoteToFolder(cur.id);
+  }
+
+  // Right-click menu for a note row in the sidebar.
+  function openNoteMenu(noteId, x, y) {
+    const note = S.notes.find((n) => n.id === noteId);
+    if (!note) return;
+    openCtxMenu(x, y, [
+      { head: true, label: note.title },
+      { label: 'Open', icon: 'note', run: () => openNote(noteId) },
+      { label: 'Move to folder…', icon: 'folder', run: () => moveNoteToFolder(noteId) },
+      { label: 'Copy [[wiki link]]', icon: 'link', run: async () => {
+        try {
+          await navigator.clipboard.writeText('[[' + note.title + ']]');
+          toast('Copied [[wiki link]]', 'ok');
+        } catch (e) { toast('Clipboard blocked by the browser.', 'error'); }
+      } },
+      { sep: true },
+      { label: 'Delete note', icon: 'trash', danger: true, run: () => deleteNoteById(noteId) },
+    ]);
+  }
+
+  function promptRenameFolder(folderPath) {
+    const base = folderPath.split('/').pop();
+    const parent = folderPath.includes('/') ? folderPath.slice(0, folderPath.lastIndexOf('/')) : '';
+    openDialog({
+      title: 'Rename folder',
+      bodyHtml: '<p>New name for <strong>' + esc(folderPath) + '</strong>' + (parent ? ' (inside ' + esc(parent) + ')' : '') + '.</p>' +
+        '<input type="text" id="dialogFolderRename" value="' + esc(base) + '" autocomplete="off" spellcheck="false">' +
+        '<p class="dialog-hint">Every note inside moves with the folder.</p>',
+      actions: [
+        { label: 'Cancel', kind: 'ghost' },
+        { label: 'Rename', kind: 'primary', onClick: async () => {
+          const name = ($('#dialogFolderRename').value || '').trim().replace(/^\/+|\/+$/g, '');
+          if (!name || name.includes('/')) { toast('Enter a single folder name.', 'error'); return false; }
+          const target = parent ? parent + '/' + name : name;
+          if (target === folderPath) return undefined;
+          try {
+            await jsonPost('/api/folders/rename', { oldName: folderPath, newName: target });
+            await loadNotes();
+            toast('Renamed folder to ' + target, 'ok');
+          } catch (e) {
+            toast('Rename failed', 'error');
+            return false;
+          }
+          return undefined;
+        } },
+      ],
+      onMount() {
+        const input = $('#dialogFolderRename');
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); $('#dialogActions .btn-primary').click(); }
+        });
+        input.select();
+      },
+    });
+  }
+
+  async function deleteFolderPrompt(folderPath) {
+    const ok = await confirmDialog({
+      title: 'Delete folder?',
+      bodyHtml: '<p><strong>' + esc(folderPath) + '</strong> will be removed from disk. Only empty folders can be deleted.</p>',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await jsonPost('/api/folders/delete', { name: folderPath });
+      S.openFolders.delete(folderPath);
+      await loadNotes();
+      toast('Deleted folder ' + folderPath, 'ok');
+    } catch (e) {
+      toast('Folder is not empty, or delete failed.', 'error');
+    }
+  }
+
+  function openFolderMenu(folderPath, x, y) {
+    openCtxMenu(x, y, [
+      { head: true, label: folderPath },
+      { label: 'Rename folder…', icon: 'pencil', run: () => promptRenameFolder(folderPath) },
+      { label: 'Delete folder', icon: 'trash', danger: true, run: () => deleteFolderPrompt(folderPath) },
+    ]);
   }
 
   // ---------------------------------------------------------------- daily + templates
@@ -1068,11 +1393,29 @@
     let templates = [];
     try { templates = await api('/api/templates'); } catch (e) {}
     if (!templates.length) { toast('No templates yet. Add a .md file in templates/.'); return; }
-    const names = templates.map((t, i) => (i + 1) + '. ' + t.name).join('\n');
-    const pick = prompt('Pick a template:\n\n' + names + '\n\nType the number');
-    const i = parseInt(pick, 10) - 1;
-    if (!(i >= 0 && i < templates.length)) return;
-    newNote({ content: fillTemplate(templates[i].content, templates[i].name), title: templates[i].name });
+    let picked = null;
+    openDialog({
+      title: 'New note from template',
+      bodyHtml: '<p>Pick a starting point. Placeholders like <code>{{title}}</code> and <code>{{date}}</code> are filled in for you.</p>' +
+        '<div class="dialog-choices">' + templates.map((t, i) =>
+          '<button type="button" class="dialog-choice" data-tpl="' + i + '">' +
+          icon('note') + '<span><strong>' + esc(t.name.replace(/\.md$/i, '')) + '</strong><small>' +
+          esc((t.content || '').split('\n').find((l) => l.trim()) || 'Empty template') + '</small></span></button>').join('') +
+        '</div>',
+      actions: [{ label: 'Cancel', kind: 'ghost' }],
+      onMount() {
+        $('#dialogBody').addEventListener('click', (e) => {
+          const choice = e.target.closest('[data-tpl]');
+          if (!choice) return;
+          const t = templates[parseInt(choice.dataset.tpl, 10)];
+          if (!t) return;
+          picked = t;
+          closeDialog(false);
+          newNote({ content: fillTemplate(t.content, t.name.replace(/\.md$/i, '')), title: t.name.replace(/\.md$/i, '') });
+        });
+      },
+    });
+    return picked;
   }
 
   // {{title}} {{date}} {{time}} — filled once, when the note is created.
@@ -1163,18 +1506,34 @@
     $('#btnGraph').onclick = () => Graph.open();
     $('#btnExport').onclick = openExport;
     $('#btnTheme').onclick = toggleTheme;
-    $('#btnSettings').onclick = openSettings;
+    $('#btnSettings').onclick = () => openSettings('appearance');
     $('#btnPalette').onclick = openPalette;
     if ($('#btnWysiwyg')) $('#btnWysiwyg').onclick = toggleWysiwyg;
 
     // sidebar
     $('#btnNew').onclick = () => newNote();
-    $('#btnNewEmpty').onclick = () => newNote();
+    if ($('#btnNewEmpty')) $('#btnNewEmpty').onclick = () => newNote();
+    if ($('#btnPaletteEmpty')) $('#btnPaletteEmpty').onclick = openPalette;
+    if ($('#btnDailyEmpty')) $('#btnDailyEmpty').onclick = dailyNote;
     $('#btnDaily').onclick = dailyNote;
     $('#sideSearch').addEventListener('input', debounce((e) => {
       S.query = e.target.value;
       renderSidebar(); renderSideFoot();
     }, 90));
+
+    $('#sideFilter').addEventListener('click', (e) => {
+      if (e.target.closest('.filter-chip')) {
+        S.filter = null;
+        renderSidebar(); renderSideFoot();
+      }
+    });
+
+    if ($('#emptyRecent')) {
+      $('#emptyRecent').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-recent]');
+        if (chip) openNote(parseInt(chip.dataset.recent, 10));
+      });
+    }
 
     $('#sidebar').addEventListener('click', (e) => {
       const folder = e.target.closest('[data-folder]');
@@ -1198,10 +1557,24 @@
 
     $('#sidebar').addEventListener('contextmenu', (e) => {
       const note = e.target.closest('[data-note]');
-      if (!note) return;
-      e.preventDefault();
-      moveNoteToFolder(parseInt(note.dataset.note, 10));
+      if (note) {
+        e.preventDefault();
+        openNoteMenu(parseInt(note.dataset.note, 10), e.clientX, e.clientY);
+        return;
+      }
+      const folder = e.target.closest('[data-folder]');
+      if (folder) {
+        e.preventDefault();
+        openFolderMenu(folder.dataset.folder, e.clientX, e.clientY);
+      }
     });
+
+    // Clicking anywhere outside the context menu dismisses it.
+    document.addEventListener('mousedown', (e) => {
+      const m = $('#ctxMenu');
+      if (m && !m.contains(e.target)) closeCtxMenu();
+    });
+    document.addEventListener('scroll', closeCtxMenu, true);
 
     if ($('#btnNewFolder')) $('#btnNewFolder').onclick = openFolderModal;
     if ($('#btnCancelFolder')) $('#btnCancelFolder').onclick = closeFolderModal;
@@ -1229,10 +1602,20 @@
 
     // tabs
     $('#tabstrip').addEventListener('mousedown', (e) => {
+      if (e.button === 2) return;
       const close = e.target.closest('[data-close]');
       if (close) { e.stopPropagation(); closeTab(parseInt(close.dataset.close, 10)); return; }
+      if (e.target.closest('[data-tab-add]')) { newNote(); return; }
       const tab = e.target.closest('[data-tab]');
       if (tab) activateTab(parseInt(tab.dataset.tab, 10));
+    });
+    $('#tabstrip').addEventListener('contextmenu', (e) => {
+      const tabEl = e.target.closest('[data-tab]');
+      if (!tabEl) return;
+      e.preventDefault();
+      const t = S.tabs[parseInt(tabEl.dataset.tab, 10)];
+      if (!t || t.id == null) return;
+      openNoteMenu(t.id, e.clientX, e.clientY);
     });
     $('#tabstrip').addEventListener('auxclick', (e) => {
       if (e.button !== 1) return;
@@ -1384,8 +1767,30 @@
     // settings
     if ($('#btnSettingsClose')) $('#btnSettingsClose').onclick = closeSettings;
     $('#settingsOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'settingsOverlay') closeSettings(); });
-    $('#setScheme').onchange = (e) => { S.settings.scheme = e.target.value; saveSettings(); applySettings(); updateSwatch(); };
-    $('#setTheme').onchange = (e) => { S.settings.theme = e.target.value; saveSettings(); applySettings(); updateSwatch(); };
+    if ($('#settingsNav')) {
+      $('#settingsNav').addEventListener('click', (e) => {
+        const tab = e.target.closest('[data-settings]');
+        if (tab) settingsTab(tab.dataset.settings);
+      });
+    }
+    if ($('#segScheme')) {
+      $('#segScheme').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-scheme]');
+        if (!btn) return;
+        S.settings.scheme = btn.dataset.scheme;
+        saveSettings(); applySettings(); syncSettingsUI();
+      });
+    }
+    if ($('#themeGrid')) {
+      $('#themeGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-theme-id]');
+        if (!card) return;
+        S.settings.theme = card.dataset.themeId;
+        saveSettings(); applySettings(); syncSettingsUI();
+        const t = themeById(S.settings.theme);
+        toast('Theme: ' + (t ? t.name : S.settings.theme));
+      });
+    }
     $('#setUiFont').onchange = (e) => { S.settings.uiFont = e.target.value; saveSettings(); applySettings(); };
     $('#setMonoFont').onchange = (e) => { S.settings.monoFont = e.target.value; saveSettings(); applySettings(); };
     $('#setReadFont').onchange = (e) => { S.settings.readFont = e.target.value; saveSettings(); applySettings(); };
@@ -1399,6 +1804,17 @@
     $('#setTabSize').oninput = (e) => { S.settings.tabSize = +e.target.value; $('#valTabSize').textContent = e.target.value; applySettings(); };
     $('#setTabSize').onchange = saveSettings;
     if ($('#btnHelpFromSettings')) $('#btnHelpFromSettings').onclick = () => { closeSettings(); openHelp(); };
+    if ($('#pluginList')) {
+      $('#pluginList').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-plugin-toggle]');
+        if (!btn || !window.MiniPlugins) return;
+        const id = btn.dataset.pluginToggle;
+        const next = btn.dataset.enabled !== 'true';
+        await window.MiniPlugins.setEnabled(id, next);
+        renderPluginSettings();
+        toast((next ? 'Enabled ' : 'Disabled ') + id);
+      });
+    }
 
     // help
     $('#btnHelp').onclick = openHelp;
@@ -1428,12 +1844,18 @@
     if ($('#graphSearch')) $('#graphSearch').addEventListener('input', debounce((e) => Graph.filter(e.target.value), 90));
     window.addEventListener('resize', debounce(() => { if (Graph.isOpen()) Graph.relayout(); }, 150));
 
+    // shared dialog
+    if ($('#dialogOverlay')) {
+      $('#dialogOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'dialogOverlay') closeDialog(true); });
+      if ($('#dialogClose')) $('#dialogClose').onclick = () => closeDialog(true);
+    }
+
     // keyboard
     document.addEventListener('keydown', onKeydown);
 
     // system theme follow
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-      if (S.settings.scheme === 'system') { applySettings(); updateSwatch(); }
+      if (S.settings.scheme === 'system') { applySettings(); syncSettingsUI(); }
     });
 
     // warn before losing unsaved work
@@ -1443,7 +1865,7 @@
   }
 
   function anyOverlayOpen() {
-    return ['#paletteOverlay', '#settingsOverlay', '#exportOverlay', '#graphOverlay', '#helpOverlay', '#welcomeOverlay', '#folderModal']
+    return ['#paletteOverlay', '#settingsOverlay', '#exportOverlay', '#graphOverlay', '#helpOverlay', '#welcomeOverlay', '#folderModal', '#dialogOverlay']
       .some((id) => $(id) && !$(id).hidden);
   }
 
@@ -1451,6 +1873,8 @@
     const mod = e.ctrlKey || e.metaKey;
 
     if (e.key === 'Escape') {
+      if ($('#ctxMenu')) { closeCtxMenu(); return; }
+      if ($('#dialogOverlay') && !$('#dialogOverlay').hidden) { closeDialog(true); return; }
       if ($('#folderModal') && !$('#folderModal').hidden) { closeFolderModal(); return; }
       if (!$('#welcomeOverlay').hidden) { dismissWelcome(); return; }
       if (!$('#helpOverlay').hidden) { closeHelp(); return; }
@@ -1460,6 +1884,9 @@
       if (!$('#graphOverlay').hidden) { Graph.close(); return; }
       return;
     }
+
+    // Don't run global shortcuts while typing into a dialog or the folder modal.
+    if ($('#dialogOverlay') && !$('#dialogOverlay').hidden) return;
 
     if (e.key === 'F1' || (mod && e.key === '/')) { e.preventDefault(); openHelp(); return; }
 
@@ -1549,6 +1976,45 @@
     await restoreTabs();
     if (activeTab()) renderRail(activeTab());
     updateStatus();
+    if (window.MiniPlugins) {
+      await window.MiniPlugins.init({
+        getActiveNote() {
+          const tab = activeTab();
+          if (!tab) return null;
+          const meta = tab.id != null ? S.notes.find((n) => n.id === tab.id) : null;
+          return { id: tab.id, title: tab.title, content: tab.content, filePath: meta ? (meta.filePath || '') : '' };
+        },
+        insertText(text) {
+          const tab = activeTab();
+          if (!tab) return;
+          if (S.settings.wysiwyg && $('#wysiwygEditor') && window.MiniWysiwyg) {
+            tab.content = text + tab.content;
+            $('#editor').value = tab.content;
+            $('#wysiwygEditor').innerHTML = window.MiniWysiwyg.mdToHtml(tab.content);
+            syncFromWysiwyg();
+          } else {
+            const el = $('#editor');
+            const s = el.selectionStart || 0, t = el.selectionEnd || 0;
+            el.value = el.value.slice(0, s) + text + el.value.slice(t);
+            el.selectionStart = el.selectionEnd = s + text.length;
+            onEditorInput('content');
+          }
+        },
+        replaceContent(content) {
+          const tab = activeTab();
+          if (!tab) return;
+          tab.content = String(content == null ? '' : content);
+          $('#editor').value = tab.content;
+          if (S.settings.wysiwyg && $('#wysiwygEditor') && window.MiniWysiwyg) {
+            $('#wysiwygEditor').innerHTML = window.MiniWysiwyg.mdToHtml(tab.content);
+            syncFromWysiwyg();
+          } else {
+            onEditorInput('content');
+          }
+        },
+        toast,
+      });
+    }
     if (!localStorage.getItem(LS.seenHelp)) showWelcome();
   }
 

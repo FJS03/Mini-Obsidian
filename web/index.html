@@ -13,16 +13,19 @@
       document.documentElement.setAttribute('data-theme', mode);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="app.css">
-  <script src="themes.js"></script>
-  <script src="graph.js" defer></script>
-  <script src="wysiwyg.js" defer></script>
+  <link rel="stylesheet" href="app.css?v=2">
+  <script src="themes.js?v=2"></script>
+  <script src="graph.js?v=2" defer></script>
+  <script src="wysiwyg.js?v=2" defer></script>
+  <script src="plugins.js?v=2" defer></script>
 </head>
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M6.5 3h7L18 7.5V20a1 1 0 0 1-1 1H6.5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M13.5 3v4.5H18"/><path d="M9 12.5h6M9 16.5h4"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/></symbol>
+    <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M3.5 6.5A1.5 1.5 0 0 1 5 5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z"/><path d="M12 11v5M9.5 13.5h5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></symbol>
@@ -38,17 +41,32 @@
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12l9-9h9v9l-9 9z"/><circle cx="16" cy="8" r="1.5"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/><path d="M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h2M10 12h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/><circle cx="8" cy="12" r="2"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1.5 1.5"/><path d="M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1.5-1.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7.5v.01"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></symbol>
   </defs>
 </svg>
 
 <header class="topbar">
   <button class="icon-btn" id="btnSidebar" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar"><svg><use href="#i-menu"/></svg></button>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">◆</span><span>Mini-Obsidian</span></div>
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></span>
+    <span class="brand-name">Mini-Obsidian</span>
+  </div>
   <div class="crumbs" id="crumbs"><span>No note open</span></div>
   <div class="topbar-spacer"></div>
   <button class="palette-trigger" id="btnPalette" title="Command palette (Ctrl+K)">
     <svg><use href="#i-search"/></svg>
-    <span>Command palette…</span>
+    <span>Search notes or run a command…</span>
     <kbd>Ctrl K</kbd>
   </button>
   <button class="btn-ghost btn-mode" id="btnWysiwyg" title="Toggle WYSIWYG editor (Ctrl+Shift+M)" aria-pressed="false">WYSIWYG</button>
@@ -67,19 +85,20 @@
     </div>
     <div class="side-actions">
       <button class="btn-primary" id="btnNew"><svg><use href="#i-plus"/></svg> New note</button>
-      <button class="btn-ghost" id="btnNewFolder" title="New folder" aria-label="New folder"><svg><use href="#i-folder"/></svg></button>
+      <button class="btn-ghost" id="btnNewFolder" title="New folder" aria-label="New folder"><svg><use href="#i-folder-plus"/></svg></button>
       <button class="btn-ghost" id="btnDaily" title="Open today's note"><svg><use href="#i-calendar"/></svg> Daily</button>
     </div>
+    <div class="side-filter" id="sideFilter"></div>
     <div class="side-scroll" id="sideScroll">
-      <section class="side-section" data-section="folders">
+      <section class="side-section" data-section="folders" data-open="true">
         <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Folders <span class="side-count" id="countFolders"></span></button>
         <div class="side-body" id="secFolders"></div>
       </section>
-      <section class="side-section" data-section="tags">
+      <section class="side-section" data-section="tags" data-open="true">
         <button class="side-head" aria-expanded="true"><svg class="chev"><use href="#i-chev"/></svg> Tags <span class="side-count" id="countTags"></span></button>
         <div class="side-body" id="secTags"></div>
       </section>
-      <section class="side-section" data-section="recent">
+      <section class="side-section" data-section="recent" data-open="false">
         <button class="side-head" aria-expanded="false"><svg class="chev"><use href="#i-chev"/></svg> Recent <span class="side-count" id="countNotes"></span></button>
         <div class="side-body" id="secRecent"></div>
       </section>
@@ -91,11 +110,18 @@
     <div class="tabstrip" id="tabstrip" role="tablist"></div>
 
     <div id="emptyState" class="empty-state" hidden>
-      <div class="empty-mark" aria-hidden="true">◆</div>
-      <h2>No note open</h2>
-      <p>Pick a note from the sidebar, open the command palette, or start a new page.</p>
-      <button class="btn-primary" id="btnNewEmpty"><svg><use href="#i-plus"/></svg> New note</button>
-      <div class="empty-hint">Press <kbd>Ctrl</kbd><kbd>K</kbd> to search notes and commands</div>
+      <div class="empty-card">
+        <div class="empty-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></div>
+        <h2>Start with a note</h2>
+        <p>Pick a note from the sidebar, search with the command palette, or create a fresh page.</p>
+        <div class="empty-actions">
+          <button class="btn-primary" id="btnNewEmpty"><svg><use href="#i-plus"/></svg> New note</button>
+          <button class="btn-ghost" id="btnPaletteEmpty"><svg><use href="#i-search"/></svg> Search notes</button>
+          <button class="btn-ghost" id="btnDailyEmpty"><svg><use href="#i-calendar"/></svg> Daily note</button>
+        </div>
+        <div class="empty-recent" id="emptyRecent"></div>
+        <div class="empty-hint">Press <kbd>Ctrl</kbd><kbd>K</kbd> to search notes and commands · <kbd>F1</kbd> for the guide</div>
+      </div>
     </div>
 
     <div id="split" class="split">
@@ -121,7 +147,7 @@
         <textarea class="editor" id="editor" placeholder="Write Markdown here… Use #tags and [[Wiki Links]]." spellcheck="false"></textarea>
         <div class="wysiwyg preview" id="wysiwygEditor" contenteditable="true" spellcheck="true" hidden aria-label="WYSIWYG Markdown editor" data-placeholder="Write here… Type # for heading, - for list, [] for task."></div>
       </div>
-      <div class="gutter" id="gutter" role="separator" aria-orientation="vertical"></div>
+      <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
       <div class="pane pane-preview" id="panePreview">
         <div class="preview" id="preview"></div>
       </div>
@@ -151,7 +177,7 @@
   <span class="st-dot" aria-hidden="true">·</span>
   <span id="stChars">0 characters</span>
   <span class="st-spacer"></span>
-  <span class="st-hint"><kbd>Ctrl</kbd><kbd>K</kbd> palette · <kbd>F1</kbd> help</span>
+  <span class="st-hint"><kbd>Ctrl</kbd><kbd>K</kbd> palette · <kbd>F1</kbd> guide</span>
 </footer>
 
 <!-- Command palette -->
@@ -159,7 +185,8 @@
   <div class="palette" role="dialog" aria-label="Command palette">
     <div class="palette-input-row">
       <svg><use href="#i-search"/></svg>
-      <input id="paletteInput" type="search" placeholder="Type a command or note title…">
+      <input id="paletteInput" type="search" placeholder="Search notes or run a command…" autocomplete="off" spellcheck="false">
+      <kbd class="palette-esc">Esc</kbd>
     </div>
     <ul class="palette-list" id="paletteList" role="listbox"></ul>
     <div class="palette-foot" id="paletteFoot"></div>
@@ -168,98 +195,172 @@
 
 <!-- Settings overlay -->
 <div class="overlay" id="settingsOverlay" hidden>
-  <div class="panel" role="dialog" aria-label="Settings">
+  <div class="panel panel-settings" role="dialog" aria-label="Settings">
     <div class="panel-head">
       <div>
         <h2>Settings</h2>
-        <p class="panel-sub">Saved locally in this browser. No network required.</p>
+        <p class="panel-sub">Saved in this browser. Everything stays on your machine.</p>
       </div>
       <button class="icon-btn" id="btnSettingsClose" aria-label="Close settings"><svg><use href="#i-close"/></svg></button>
     </div>
-    <div class="panel-body">
-      <div class="set-card">
-        <div class="set-row set-row-top">
-          <div class="set-text"><span class="set-title">Color scheme</span><span class="set-desc">Light, dark, or match your system</span></div>
-          <select id="setScheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Theme</span><span class="set-desc">31 built-in color palettes</span></div>
-          <div class="set-pick">
-            <div class="swatch" id="themeSwatch"><i></i><i></i><i></i><i></i></div>
-            <select id="setTheme"></select>
-          </div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">UI font</span><span class="set-desc">Interface labels and headings</span></div>
-          <select id="setUiFont"></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Editor font</span><span class="set-desc">Monospace font in the Markdown editor</span></div>
-          <select id="setMonoFont"></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Reading font</span><span class="set-desc">Body font in the live preview</span></div>
-          <select id="setReadFont"></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Zoom</span><span class="set-desc">Scale the workspace interface</span></div>
-          <select id="setZoom"><option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.5">150%</option></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Reduce motion</span><span class="set-desc">Disable panel and graph animations</span></div>
-          <select id="setMotion"><option value="system">System</option><option value="always">Always</option><option value="never">Never</option></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Editor font size</span></div>
-          <div class="set-pick">
-            <input type="range" id="setEditorSize" min="12" max="22" value="15">
-            <span class="field-val" id="valEditorSize">15px</span>
-          </div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Preview font size</span></div>
-          <div class="set-pick">
-            <input type="range" id="setPreviewSize" min="13" max="24" value="17">
-            <span class="field-val" id="valPreviewSize">17px</span>
-          </div>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Line width</span><span class="set-desc">Maximum reading measure</span></div>
-          <select id="setWidth"><option value="narrow">Narrow</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="full">Full width</option></select>
-        </div>
-        <div class="set-row">
-          <div class="set-text"><span class="set-title">Tab size</span><span class="set-desc">Spaces inserted by Tab in editor</span></div>
-          <div class="set-pick">
-            <input type="range" id="setTabSize" min="2" max="8" value="4">
-            <span class="field-val" id="valTabSize">4</span>
-          </div>
-        </div>
-      </div>
+    <div class="settings-body">
+      <nav class="settings-nav" id="settingsNav" aria-label="Settings sections">
+        <button class="settings-tab is-active" data-settings="appearance"><svg><use href="#i-palette"/></svg> Appearance</button>
+        <button class="settings-tab" data-settings="editor"><svg><use href="#i-note"/></svg> Editor &amp; reading</button>
+        <button class="settings-tab" data-settings="plugins"><svg><use href="#i-plug"/></svg> Plugins</button>
+        <button class="settings-tab" data-settings="shortcuts"><svg><use href="#i-keyboard"/></svg> Shortcuts</button>
+        <button class="settings-tab" data-settings="about"><svg><use href="#i-info"/></svg> About &amp; help</button>
+      </nav>
+      <div class="settings-panes" id="settingsPanes">
 
-      <div class="set-card">
-        <div class="set-row set-row-top">
-          <div class="set-text"><span class="set-title">Keyboard shortcuts</span><span class="set-desc">Quick navigation across the app</span></div>
-        </div>
-        <ul class="keys">
-          <li><span>Command palette</span><kbd>Ctrl</kbd><kbd>K</kbd></li>
-          <li><span>Save note</span><kbd>Ctrl</kbd><kbd>S</kbd></li>
-          <li><span>New note</span><kbd>Ctrl</kbd><kbd>T</kbd></li>
-          <li><span>Close tab</span><kbd>Ctrl</kbd><kbd>W</kbd></li>
-          <li><span>Next tab</span><kbd>Ctrl</kbd><kbd>Tab</kbd></li>
-          <li><span>Graph view</span><kbd>Ctrl</kbd><kbd>G</kbd></li>
-          <li><span>Export note</span><kbd>Ctrl</kbd><kbd>E</kbd></li>
-          <li><span>Toggle sidebar</span><kbd>Ctrl</kbd><kbd>B</kbd></li>
-          <li><span>Toggle preview</span><kbd>Ctrl</kbd><kbd>P</kbd></li>
-          <li><span>Toggle WYSIWYG</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></li>
-          <li><span>History back / fwd</span><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></li>
-        </ul>
-      </div>
+        <section class="settings-pane is-active" data-pane="appearance">
+          <div class="pane-head">
+            <h3>Appearance</h3>
+            <p>Pick a colour scheme, one of 31 palettes, and the fonts you read and write in.</p>
+          </div>
 
-      <div class="set-card">
-        <div class="set-row set-row-top">
-          <div class="set-text"><span class="set-title">User manual</span><span class="set-desc">Learn folders, links, tags, and export</span></div>
-          <button class="btn-soft" id="btnHelpFromSettings">Open guide</button>
-        </div>
+          <div class="set-card">
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Color scheme</span><span class="set-desc">Light, dark, or match your system</span></div>
+              <div class="seg" id="segScheme" role="group" aria-label="Color scheme">
+                <button type="button" data-scheme="system">System</button>
+                <button type="button" data-scheme="light">Light</button>
+                <button type="button" data-scheme="dark">Dark</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Zoom</span><span class="set-desc">Scale the whole interface</span></div>
+              <select id="setZoom"><option value="0.8">80%</option><option value="0.9">90%</option><option value="1">100%</option><option value="1.1">110%</option><option value="1.2">120%</option><option value="1.3">130%</option><option value="1.5">150%</option></select>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Reduce motion</span><span class="set-desc">Disable panel and graph animations</span></div>
+              <select id="setMotion"><option value="system">Follow system</option><option value="always">Always</option><option value="never">Never</option></select>
+            </div>
+          </div>
+
+          <div class="set-block-head">
+            <h4>Palette</h4>
+            <span class="set-meta" id="themeMeta">31 themes</span>
+          </div>
+          <div class="theme-grid" id="themeGrid" role="listbox" aria-label="Theme palette"></div>
+
+          <div class="set-block-head">
+            <h4>Fonts</h4>
+            <span class="set-meta">Falls back to system fonts if unavailable</span>
+          </div>
+          <div class="set-card">
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">UI font</span><span class="set-desc">Interface labels and headings</span></div>
+              <select id="setUiFont"></select>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Editor font</span><span class="set-desc">Monospace font in the Markdown editor</span></div>
+              <select id="setMonoFont"></select>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Reading font</span><span class="set-desc">Body font in the live preview</span></div>
+              <select id="setReadFont"></select>
+            </div>
+          </div>
+
+          <div class="font-sample" aria-hidden="true">
+            <div class="fs-row"><span class="fs-tag">UI</span><span class="fs-ui">Notes, folders and commands</span></div>
+            <div class="fs-row"><span class="fs-tag">Editor</span><span class="fs-mono"># Heading — [[Wiki Link]] and #tags</span></div>
+            <div class="fs-row"><span class="fs-tag">Reading</span><span class="fs-read">A calm, readable preview for long-form notes.</span></div>
+          </div>
+        </section>
+
+        <section class="settings-pane" data-pane="editor">
+          <div class="pane-head">
+            <h3>Editor &amp; reading</h3>
+            <p>Control type size, line length and indentation in the editor and preview.</p>
+          </div>
+          <div class="set-card">
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Editor font size</span><span class="set-desc">Markdown source text</span></div>
+              <div class="set-pick">
+                <input type="range" id="setEditorSize" min="12" max="22" value="15">
+                <span class="field-val" id="valEditorSize">15px</span>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Preview font size</span><span class="set-desc">Rendered reading view</span></div>
+              <div class="set-pick">
+                <input type="range" id="setPreviewSize" min="13" max="24" value="17">
+                <span class="field-val" id="valPreviewSize">17px</span>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Line width</span><span class="set-desc">Maximum reading measure</span></div>
+              <select id="setWidth"><option value="narrow">Narrow</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="full">Full width</option></select>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Tab size</span><span class="set-desc">Spaces inserted by Tab in editor</span></div>
+              <div class="set-pick">
+                <input type="range" id="setTabSize" min="2" max="8" value="4">
+                <span class="field-val" id="valTabSize">4</span>
+              </div>
+            </div>
+          </div>
+          <p class="set-note">Tip: press <kbd>Ctrl</kbd>+<kbd>P</kbd> to hide the preview and focus on writing, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> for WYSIWYG editing.</p>
+        </section>
+
+        <section class="settings-pane" data-pane="plugins">
+          <div class="pane-head">
+            <h3>Plugins</h3>
+            <p>Sandboxed extensions loaded from <code>plugins/</code>. Each runs in an isolated frame with no network or DOM access.</p>
+          </div>
+          <div class="set-card" id="pluginList"></div>
+        </section>
+
+        <section class="settings-pane" data-pane="shortcuts">
+          <div class="pane-head">
+            <h3>Keyboard shortcuts</h3>
+            <p>Quick navigation across the app. On a Mac, use Cmd instead of Ctrl.</p>
+          </div>
+          <div class="set-card">
+            <ul class="keys">
+              <li><span>Command palette</span><kbd>Ctrl</kbd><kbd>K</kbd></li>
+              <li><span>Save note</span><kbd>Ctrl</kbd><kbd>S</kbd></li>
+              <li><span>New note</span><kbd>Ctrl</kbd><kbd>T</kbd></li>
+              <li><span>Close tab</span><kbd>Ctrl</kbd><kbd>W</kbd></li>
+              <li><span>Next tab</span><kbd>Ctrl</kbd><kbd>Tab</kbd></li>
+              <li><span>Jump to tab 1–9</span><kbd>Ctrl</kbd><kbd>1…9</kbd></li>
+              <li><span>Graph view</span><kbd>Ctrl</kbd><kbd>G</kbd></li>
+              <li><span>Export note</span><kbd>Ctrl</kbd><kbd>E</kbd></li>
+              <li><span>Toggle sidebar</span><kbd>Ctrl</kbd><kbd>B</kbd></li>
+              <li><span>Toggle preview</span><kbd>Ctrl</kbd><kbd>P</kbd></li>
+              <li><span>Toggle WYSIWYG</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></li>
+              <li><span>Settings</span><kbd>Ctrl</kbd><kbd>,</kbd></li>
+              <li><span>Help &amp; guide</span><kbd>F1</kbd></li>
+              <li><span>History back / forward</span><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="settings-pane" data-pane="about">
+          <div class="pane-head">
+            <h3>About &amp; help</h3>
+            <p>Mini-Obsidian is a small offline notebook: Markdown files on disk, indexed locally.</p>
+          </div>
+          <div class="pane-card">
+            <div class="pane-card-logo" aria-hidden="true"><svg><use href="#i-mark"/></svg></div>
+            <div>
+              <h4>Mini-Obsidian</h4>
+              <p>Notes live as plain <code>.md</code> files in <code>notes/</code>. Templates live in <code>templates/</code>. Nothing is sent anywhere.</p>
+            </div>
+          </div>
+          <div class="set-card">
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">Your library</span><span class="set-desc" id="aboutStats">—</span></div>
+            </div>
+            <div class="set-row">
+              <div class="set-text"><span class="set-title">User manual</span><span class="set-desc">Folders, links, tags, export, templates and plugins</span></div>
+              <button class="btn-soft" id="btnHelpFromSettings">Open guide</button>
+            </div>
+          </div>
+        </section>
+
       </div>
     </div>
   </div>
@@ -267,7 +368,7 @@
 
 <!-- Help overlay -->
 <div class="overlay" id="helpOverlay" hidden>
-  <div class="panel panel-wide panel-help" role="dialog" aria-label="Help and guide">
+  <div class="panel panel-help" role="dialog" aria-label="Help and guide">
     <div class="panel-head">
       <div>
         <h2>Mini-Obsidian Guide</h2>
@@ -275,22 +376,24 @@
       </div>
       <button class="icon-btn" id="btnHelpClose" aria-label="Close help"><svg><use href="#i-close"/></svg></button>
     </div>
-    <div class="panel-body help-body">
+    <div class="help-body">
       <nav class="help-nav" id="helpNav">
-        <button class="help-tab is-active" data-help="start">Getting started</button>
-        <button class="help-tab" data-help="notes">Editor &amp; preview</button>
-        <button class="help-tab" data-help="folders">Folders &amp; tags</button>
-        <button class="help-tab" data-help="links">Links &amp; graph</button>
-        <button class="help-tab" data-help="shortcuts">Export &amp; shortcuts</button>
+        <button class="help-tab is-active" data-help="start"><svg><use href="#i-mark"/></svg> Getting started</button>
+        <button class="help-tab" data-help="notes"><svg><use href="#i-note"/></svg> Editor &amp; preview</button>
+        <button class="help-tab" data-help="folders"><svg><use href="#i-folder"/></svg> Folders &amp; tags</button>
+        <button class="help-tab" data-help="links"><svg><use href="#i-graph"/></svg> Links &amp; graph</button>
+        <button class="help-tab" data-help="export"><svg><use href="#i-export"/></svg> Export &amp; templates</button>
+        <button class="help-tab" data-help="faq"><svg><use href="#i-help"/></svg> FAQ &amp; shortcuts</button>
       </nav>
       <div class="help-pages" id="helpPages">
         <section class="help-page is-active" data-page="start">
           <h3>Getting started</h3>
-          <p>Mini-Obsidian stores every note as a regular <code>.md</code> file inside <code>notes/</code> and indexes them locally with SQLite FTS5.</p>
+          <p class="lead">Mini-Obsidian stores every note as a regular <code>.md</code> file inside <code>notes/</code> and indexes them locally with SQLite FTS5.</p>
           <ol class="help-steps">
-            <li><strong>Create a note:</strong> Click <em>New note</em> or press <kbd>Ctrl</kbd>+<kbd>T</kbd>. Changes autosave after a brief pause, or press <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
-            <li><strong>Open anything fast:</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (or <kbd>/</kbd> outside text boxes) for the Command Palette.</li>
-            <li><strong>Daily notes:</strong> Click <em>Daily</em> to open or create today’s note under <code>notes/Daily/</code>.</li>
+            <li><strong>Create a note.</strong> Click <em>New note</em> or press <kbd>Ctrl</kbd>+<kbd>T</kbd>. Changes autosave after a brief pause, or press <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
+            <li><strong>Open anything fast.</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (or <kbd>/</kbd> outside text boxes) for the Command Palette. It searches note titles and runs app actions in one list.</li>
+            <li><strong>Open today’s daily note.</strong> Click <em>Daily</em> in the sidebar to open or create today’s note under <code>notes/Daily/</code>.</li>
+            <li><strong>Close tabs safely.</strong> Tabs remember what you had open. Right-click a note in the sidebar for quick actions.</li>
           </ol>
           <div class="help-note">Everything runs offline on your machine. Your <code>notes/</code> folder can be opened or backed up with any editor.</div>
         </section>
@@ -298,35 +401,71 @@
         <section class="help-page" data-page="notes">
           <h3>Editor &amp; preview</h3>
           <ul class="help-list">
-            <li><strong>Split view:</strong> Drag the divider between editor and preview to resize; double-click it to reset to 50/50.</li>
-            <li><strong>WYSIWYG mode:</strong> Click <em>WYSIWYG</em> in the top bar (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) to edit formatted headings, lists, checkboxes, and tables directly while saving clean Markdown.</li>
-            <li><strong>Click to jump:</strong> Click any heading, paragraph, or list item in the preview to place the cursor at that source line.</li>
-            <li><strong>Outline rail:</strong> Headings automatically populate the Outline panel on the right for quick scrolling.</li>
-            <li><strong>Templates:</strong> Place reusable <code>.md</code> files in <code>templates/</code> with <code>{{title}}</code>, <code>{{date}}</code>, and <code>{{time}}</code> placeholders, then run <em>New note from template</em> in the palette.</li>
+            <li><strong>Split view.</strong> Type Markdown on the left and see the rendered page on the right. Drag the divider to resize; double-click it to reset to 50/50.</li>
+            <li><strong>WYSIWYG mode.</strong> Click <em>WYSIWYG</em> in the top bar (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) to edit formatted headings, lists, checkboxes and tables directly while saving clean Markdown. The toolbar above the page applies formatting.</li>
+            <li><strong>Click to jump.</strong> Click any heading, paragraph or list item in the preview to place the cursor at that source line in the editor.</li>
+            <li><strong>Outline rail.</strong> Headings automatically fill the Outline panel on the right. Click one to scroll to it.</li>
+            <li><strong>Focus mode.</strong> Press <kbd>Ctrl</kbd>+<kbd>P</kbd> to hide the preview pane, or <kbd>Ctrl</kbd>+<kbd>B</kbd> to hide the sidebar.</li>
+            <li><strong>Markdown support.</strong> Headings, bold, italic, strikethrough, lists, task checkboxes, tables, blockquotes, fenced code blocks, links, images, horizontal rules, inline <code>#tags</code> and <code>[[Wiki Links]]</code>.</li>
           </ul>
         </section>
 
         <section class="help-page" data-page="folders">
           <h3>Folders &amp; tags</h3>
           <ul class="help-list">
-            <li><strong>Nested folders:</strong> Click the folder button in the sidebar and enter a path such as <code>projects/2026</code> or <code>a/b/c</code> to create nested folders.</li>
-            <li><strong>Move notes:</strong> Right-click any note in the sidebar or run <em>Move note to folder</em> in the Command Palette and enter the target path (e.g. <code>a/b</code>).</li>
-            <li><strong>Tags:</strong> Write <code>#tag</code> anywhere outside code blocks to group and filter notes in the sidebar or by clicking tag pills in the preview.</li>
+            <li><strong>Nested folders.</strong> Click the new-folder button in the sidebar and enter a path such as <code>projects/2026</code> or <code>a/b/c</code>. Folders are created on disk immediately.</li>
+            <li><strong>Move notes.</strong> Right-click any note in the sidebar and choose <em>Move to folder…</em>, or run <em>Move note to folder</em> in the Command Palette. Pick an existing folder or type a new path.</li>
+            <li><strong>Rename notes.</strong> Click the title field at the top of the editor and edit it. Saving renames the file on disk.</li>
+            <li><strong>Tags.</strong> Write <code>#tag</code> anywhere outside code blocks. Tags appear in the sidebar with note counts; click one to filter, click the filter chip above the list to clear it. Clicking a tag pill in the preview also filters.</li>
           </ul>
         </section>
 
         <section class="help-page" data-page="links">
           <h3>Wiki links &amp; graph</h3>
           <ul class="help-list">
-            <li><strong>Link notes:</strong> Write <code>[[Other Note]]</code> or <code>[[Other Note|display text]]</code> to connect notes.</li>
-            <li><strong>Backlinks &amp; outgoing links:</strong> The right rail lists every note linking to or from the active note.</li>
-            <li><strong>Graph view:</strong> Press <kbd>Ctrl</kbd>+<kbd>G</kbd> to explore your vault visually. Drag nodes to pin them, scroll to zoom, and double-click to open a note.</li>
+            <li><strong>Link notes.</strong> Write <code>[[Other Note]]</code> or <code>[[Other Note|display text]]</code>. Ctrl-click a link in the WYSIWYG editor to open it.</li>
+            <li><strong>Backlinks &amp; outgoing links.</strong> The right rail lists every note linking to or from the active note.</li>
+            <li><strong>Graph view.</strong> Press <kbd>Ctrl</kbd>+<kbd>G</kbd> to explore your vault visually. Drag nodes to pin them, drag the background to pan, scroll to zoom, and double-click a node to open it. Use the filter box to spotlight matching notes.</li>
+            <li><strong>Re-layout.</strong> The <em>Re-layout</em> button restarts the physics simulation so the graph settles into a clean shape.</li>
           </ul>
         </section>
 
-        <section class="help-page" data-page="shortcuts">
-          <h3>Export &amp; shortcuts</h3>
-          <p>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> or click the Export icon to save as <strong>PDF</strong>, <strong>DOCX</strong>, standalone <strong>HTML</strong>, or copy raw <strong>Markdown</strong>.</p>
+        <section class="help-page" data-page="export">
+          <h3>Export &amp; templates</h3>
+          <p>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> or click the Export icon in the top bar to save a note as <strong>PDF</strong>, <strong>DOCX</strong>, standalone <strong>HTML</strong>, or copy raw <strong>Markdown</strong> to the clipboard.</p>
+          <h4>Templates</h4>
+          <ul class="help-list">
+            <li>Put reusable <code>.md</code> files in the <code>templates/</code> folder. Three examples ship with the app.</li>
+            <li>Run <em>New note from template</em> in the Command Palette and choose a template from the list.</li>
+            <li>Placeholders <code>{{title}}</code>, <code>{{date}}</code> and <code>{{time}}</code> are filled in once, when the note is created.</li>
+          </ul>
+          <h4>Plugins</h4>
+          <ul class="help-list">
+            <li>Place an extension under <code>plugins/&lt;id&gt;/plugin.json</code> and enable it in Settings → Plugins.</li>
+            <li>Each plugin runs inside an isolated sandbox frame with no direct DOM or network access. Enabled plugin commands appear in the Command Palette.</li>
+          </ul>
+        </section>
+
+        <section class="help-page" data-page="faq">
+          <h3>FAQ &amp; shortcuts</h3>
+          <div class="help-faq">
+            <details open>
+              <summary>Where are my notes stored?</summary>
+              <p>As plain <code>.md</code> files under the app’s <code>notes/</code> folder, one file per note. Delete a file there and it disappears from the app on the next refresh.</p>
+            </details>
+            <details>
+              <summary>Does it work offline?</summary>
+              <p>Yes. The server runs on your machine and the interface loads no external scripts, fonts or images.</p>
+            </details>
+            <details>
+              <summary>How do I change theme, fonts or zoom?</summary>
+              <p>Open Settings with <kbd>Ctrl</kbd>+<kbd>,</kbd>. Appearance has a 31-theme gallery, scheme switch and font choices; Editor &amp; reading has sizes and line width.</p>
+            </details>
+            <details>
+              <summary>Why did a closed tab ask about unsaved changes?</summary>
+              <p>A note still waiting to autosave is marked with a dot on its tab. Closing it asks first so nothing is lost.</p>
+            </details>
+          </div>
           <table class="help-table">
             <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
             <tbody>
@@ -335,6 +474,7 @@
               <tr><td>Save note</td><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td></tr>
               <tr><td>Toggle sidebar / preview</td><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
               <tr><td>Graph / export / settings</td><td><kbd>Ctrl</kbd> + <kbd>G</kbd> / <kbd>E</kbd> / <kbd>,</kbd></td></tr>
+              <tr><td>History back / forward</td><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></td></tr>
             </tbody>
           </table>
         </section>
@@ -346,16 +486,22 @@
 <!-- Welcome overlay -->
 <div class="overlay" id="welcomeOverlay" hidden>
   <div class="welcome" role="dialog" aria-label="Welcome">
-    <h2>Welcome to Mini-Obsidian</h2>
-    <p class="welcome-sub">Your notes, stored on disk as plain Markdown.</p>
+    <div class="welcome-head">
+      <div class="welcome-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></div>
+      <div>
+        <h2>Welcome to Mini-Obsidian</h2>
+        <p class="welcome-sub">Your notes, stored on disk as plain Markdown.</p>
+      </div>
+    </div>
     <ol class="welcome-steps">
-      <li><span class="welcome-num">1</span><div><strong>Write in split view</strong><p>Type Markdown on the left and see headings, tables, and <code>#tags</code> render live on the right.</p></div></li>
-      <li><span class="welcome-num">2</span><div><strong>Organize with nested folders</strong><p>Create paths like <code>a/b</code> or right-click a note to move it into any folder.</p></div></li>
+      <li><span class="welcome-num">1</span><div><strong>Write in split view</strong><p>Type Markdown on the left and see headings, tables and <code>#tags</code> render live on the right.</p></div></li>
+      <li><span class="welcome-num">2</span><div><strong>Organize with nested folders</strong><p>Create paths like <code>a/b</code>, right-click a note to move it, and filter by tags in one click.</p></div></li>
       <li><span class="welcome-num">3</span><div><strong>Connect with [[links]]</strong><p>Link ideas together and press <code>Ctrl+G</code> to explore the interactive graph.</p></div></li>
     </ol>
     <div class="welcome-actions">
       <button class="btn-ghost" id="btnWelcomeHelp">Read guide</button>
       <button class="btn-primary" id="btnWelcomeStart">Get started</button>
+      <span class="welcome-hint">Press F1 anytime for help</span>
     </div>
   </div>
 </div>
@@ -364,10 +510,10 @@
 <div class="overlay" id="exportOverlay" hidden>
   <div class="menu" role="menu" aria-label="Export note">
     <div class="menu-head">Export note</div>
-    <button class="menu-item" data-format="pdf"><svg><use href="#i-export"/></svg><span>Export as PDF</span><span class="menu-hint">.pdf</span></button>
-    <button class="menu-item" data-format="docx"><svg><use href="#i-export"/></svg><span>Export as DOCX</span><span class="menu-hint">.docx</span></button>
-    <button class="menu-item" data-format="html"><svg><use href="#i-note"/></svg><span>Export as HTML</span><span class="menu-hint">standalone</span></button>
-    <button class="menu-item" data-format="md"><svg><use href="#i-palette"/></svg><span>Copy Markdown</span><span class="menu-hint">clipboard</span></button>
+    <button class="menu-item" data-format="pdf"><span class="mi-ico"><svg><use href="#i-export"/></svg></span><span class="mi-text"><span>Export as PDF</span><small>Print-ready document</small></span><span class="menu-hint">.pdf</span></button>
+    <button class="menu-item" data-format="docx"><span class="mi-ico"><svg><use href="#i-note"/></svg></span><span class="mi-text"><span>Export as DOCX</span><small>Editable in Word or LibreOffice</small></span><span class="menu-hint">.docx</span></button>
+    <button class="menu-item" data-format="html"><span class="mi-ico"><svg><use href="#i-note"/></svg></span><span class="mi-text"><span>Export as HTML</span><small>One self-contained page</small></span><span class="menu-hint">.html</span></button>
+    <button class="menu-item" data-format="md"><span class="mi-ico"><svg><use href="#i-copy"/></svg></span><span class="mi-text"><span>Copy Markdown</span><small>Raw source to the clipboard</small></span><span class="menu-hint">clipboard</span></button>
   </div>
 </div>
 
@@ -376,13 +522,16 @@
   <div class="graph-shell" role="dialog" aria-label="Graph view">
     <div class="graph-bar">
       <h2>Graph view</h2>
-      <input type="search" id="graphSearch" placeholder="Filter nodes…">
+      <input type="search" id="graphSearch" placeholder="Filter nodes…" aria-label="Filter nodes">
       <span class="graph-stats" id="graphStats"></span>
-      <button class="btn-ghost" id="btnRelayout">Re-layout</button>
-      <button class="icon-btn" id="btnGraphClose" aria-label="Close graph"><svg><use href="#i-close"/></svg></button>
+      <div class="graph-tools">
+        <button class="btn-ghost" id="btnRelayout">Re-layout</button>
+        <span class="gsep" aria-hidden="true"></span>
+        <button class="icon-btn" id="btnGraphClose" aria-label="Close graph"><svg><use href="#i-close"/></svg></button>
+      </div>
     </div>
     <canvas id="graphCanvas"></canvas>
-    <div class="graph-hint">Drag nodes to pin · Scroll to zoom · Double-click a node to open</div>
+    <div class="graph-hint">Drag nodes to pin · Drag background to pan · Scroll to zoom · Double-click a node to open</div>
   </div>
 </div>
 
@@ -390,7 +539,8 @@
 <div class="overlay" id="folderModal" hidden>
   <div class="modal-content" role="dialog" aria-label="New folder">
     <h3>New folder</h3>
-    <input type="text" id="folderName" placeholder="Folder path (e.g. a/b)">
+    <input type="text" id="folderName" placeholder="Folder path (e.g. a/b)" autocomplete="off">
+    <p class="modal-hint">Use slashes for nested folders. Top level is fine too.</p>
     <div class="modal-actions">
       <button class="btn-ghost" id="btnCancelFolder">Cancel</button>
       <button class="btn-primary" id="btnCreateFolder">Create</button>
@@ -398,9 +548,21 @@
   </div>
 </div>
 
+<!-- Shared dialog (move note, template picker, confirmations) -->
+<div class="overlay" id="dialogOverlay" hidden>
+  <div class="panel panel-dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="panel-head">
+      <div><h2 id="dialogTitle">Dialog</h2></div>
+      <button class="icon-btn" id="dialogClose" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="dialog-body" id="dialogBody"></div>
+    <div class="dialog-actions" id="dialogActions"></div>
+  </div>
+</div>
+
 <!-- Toasts -->
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="app.js" defer></script>
+<script src="app.js?v=2" defer></script>
 </body>
 </html>

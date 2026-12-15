@@ -8,6 +8,7 @@
 #include "../include/NoteStore.h"
 #include "../include/PdfExport.h"
 #include "../include/DocxExport.h"
+#include "../include/PluginLoader.h"
 #include "../include/PreviewEngine.h"
 #include "../include/SimpleJson.h"
 #include "../include/FileIO.h"
@@ -346,6 +347,38 @@ int main() {
         f.close();
         fs::remove(testDocx);
         std::cout << "[PASS] 21. Export Note to DOCX (manual PKZIP + OOXML)" << std::endl;
+    }
+
+    // 22. PluginLoader discovery & traversal guard
+    {
+        auto plugins = PluginLoader::listPlugins();
+        bool foundSample = false;
+        for (const auto& p : plugins) {
+            if (p.id == "reading-stats" && p.name == "Reading Stats" && p.entry == "main.js") {
+                foundSample = true;
+            }
+        }
+        assert(foundSample && "Built-in reading-stats plugin not discovered");
+
+        std::string code;
+        assert(PluginLoader::readPluginCode("reading-stats", code) && "Failed to read reading-stats main.js");
+        assert(code.find("registerCommand") != std::string::npos && "Plugin script missing registerCommand");
+        assert(!PluginLoader::readPluginCode("../evil", code) && "Traversal plugin id must fail");
+        assert(!PluginLoader::readPluginCode("missing_plugin_xyz", code) && "Unknown plugin must fail");
+
+        // Reject manifest with traversal entry
+        fs::create_directories("plugins/bad_entry_probe");
+        {
+            std::ofstream mf("plugins/bad_entry_probe/plugin.json");
+            mf << "{\"name\":\"Bad\",\"entry\":\"../../secret.js\"}";
+        }
+        for (const auto& p : PluginLoader::listPlugins()) {
+            assert(p.id != "bad_entry_probe" && "Manifest with traversal entry must be skipped");
+        }
+        assert(!PluginLoader::readPluginCode("bad_entry_probe", code) && "Traversal entry must fail to read");
+        fs::remove_all("plugins/bad_entry_probe");
+
+        std::cout << "[PASS] 22. PluginLoader discovery and path-traversal sandbox guard" << std::endl;
     }
 
     NoteStore::closeDatabase();
