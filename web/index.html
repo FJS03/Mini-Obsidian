@@ -141,7 +141,7 @@
           <button type="button" data-wcmd="ul" title="Bullet list">• List</button>
           <button type="button" data-wcmd="ol" title="Numbered list">1. List</button>
           <button type="button" data-wcmd="task" title="Task checkbox">☑ Task</button>
-          <button type="button" data-wcmd="link" title="Link or [[Wiki Link]]">Link</button>
+          <button type="button" data-wcmd="link" title="Link to a website or another note">Link</button>
           <button type="button" data-wcmd="hr" title="Horizontal rule">―</button>
         </div>
         <textarea class="editor" id="editor" placeholder="Plain text goes here. Click Formatted at the top to write like a word processor." spellcheck="false"></textarea>
@@ -265,7 +265,7 @@
 
           <div class="font-sample" aria-hidden="true">
             <div class="fs-row"><span class="fs-tag">UI</span><span class="fs-ui">Notes, folders and commands</span></div>
-            <div class="fs-row"><span class="fs-tag">Editor</span><span class="fs-mono"># Heading — [[Wiki Link]] and #tags</span></div>
+            <div class="fs-row"><span class="fs-tag">Editor</span><span class="fs-mono"># Heading — [[Note Link]] and #tags</span></div>
             <div class="fs-row"><span class="fs-tag">Reading</span><span class="fs-read">A calm, readable preview for long-form notes.</span></div>
           </div>
         </section>
@@ -284,7 +284,7 @@
               </div>
             </div>
             <div class="set-row">
-              <div class="set-text"><span class="set-title">Preview font size</span><span class="set-desc">Rendered reading view</span></div>
+              <div class="set-text"><span class="set-title">Preview font size</span><span class="set-desc">Formatted reading view</span></div>
               <div class="set-pick">
                 <input type="range" id="setPreviewSize" min="13" max="24" value="17">
                 <span class="field-val" id="valPreviewSize">17px</span>
@@ -302,13 +302,13 @@
               </div>
             </div>
           </div>
-          <p class="set-note">Tip: press <kbd>Ctrl</kbd>+<kbd>P</kbd> to hide the preview and focus on writing, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> for WYSIWYG editing.</p>
+          <p class="set-note">Tip: press <kbd>Ctrl</kbd>+<kbd>P</kbd> to hide the preview and focus on writing, and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> to switch between formatted writing and plain text.</p>
         </section>
 
         <section class="settings-pane" data-pane="plugins">
           <div class="pane-head">
             <h3>Plugins</h3>
-            <p>Sandboxed extensions loaded from <code>plugins/</code>. Each runs in an isolated frame with no network or DOM access.</p>
+            <p>Add-ons loaded from the <code>plugins</code> folder. Each runs safely on its own.</p>
           </div>
           <div class="set-card" id="pluginList"></div>
         </section>
@@ -330,7 +330,7 @@
               <li><span>Export note</span><kbd>Ctrl</kbd><kbd>E</kbd></li>
               <li><span>Toggle sidebar</span><kbd>Ctrl</kbd><kbd>B</kbd></li>
               <li><span>Toggle preview</span><kbd>Ctrl</kbd><kbd>P</kbd></li>
-              <li><span>Toggle WYSIWYG</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></li>
+              <li><span>Switch formatted / plain text</span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>M</kbd></li>
               <li><span>Settings</span><kbd>Ctrl</kbd><kbd>,</kbd></li>
               <li><span>Help &amp; guide</span><kbd>F1</kbd></li>
               <li><span>History back / forward</span><kbd>Alt</kbd><kbd>←</kbd><kbd>→</kbd></li>
@@ -526,7 +526,7 @@
   <div class="graph-shell" role="dialog" aria-label="Graph view">
     <div class="graph-bar">
       <h2>Graph view</h2>
-      <input type="search" id="graphSearch" placeholder="Filter nodes…" aria-label="Filter nodes">
+      <input type="search" id="graphSearch" placeholder="Filter notes…" aria-label="Filter notes">
       <span class="graph-stats" id="graphStats"></span>
       <div class="graph-tools">
         <button class="btn-ghost" id="btnRelayout">Re-layout</button>

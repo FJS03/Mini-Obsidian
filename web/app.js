@@ -308,7 +308,10 @@
     if ($('#btnWysiwyg')) {
       $('#btnWysiwyg').classList.toggle('is-on', on);
       $('#btnWysiwyg').setAttribute('aria-pressed', String(on));
-      $('#btnWysiwyg').textContent = on ? 'Plain text' : 'Formatted';
+      $('#btnWysiwyg').textContent = on ? 'Formatted' : 'Plain text';
+      $('#btnWysiwyg').title = on
+        ? 'Formatted writing mode is on. Click to switch to plain text (Ctrl+Shift+M)'
+        : 'Plain text mode is on. Click to switch to formatted writing (Ctrl+Shift+M)';
     }
   }
 
@@ -755,7 +758,7 @@
     if (tab.id == null) {
       const firstLine = (tab.content || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
       if (!tab.title.trim() && !firstLine) return;
-      const title = tab.title.trim() || firstLine.replace(/^#+\s*/, '').slice(0, 60) || 'Untitled';
+      const title = tab.title.trim() || firstLine.replace(/^(?:#+\s*|[-*]\s*(?:\[[ xX]\]\s*)?)/, '').slice(0, 60) || 'Untitled';
       try {
         const res = await jsonPost('/api/notes', { title, content: tab.content });
         if (!res.id || res.id < 1) { setState('Autosave failed', true); return; }
@@ -771,6 +774,7 @@
         const crumb = $('#crumbs .crumb-last');
         if (crumb) crumb.textContent = title;
         updateStatus();
+        renderRail(tab);
       } catch (e) {
         setState('Autosave failed', true);
       }
@@ -787,6 +791,7 @@
       renderTabs();
       await loadNotes();
       updateStatus();
+      renderRail(tab);
     } catch (e) {
       setState('Autosave failed', true);
     }
@@ -810,6 +815,7 @@
       tab.title = title; tab.savedTitle = title; tab.savedContent = content; tab.dirty = false;
       $('#noteTitle').value = title;
       renderTabs(); renderEditor(); await loadNotes();
+      renderRail(tab);
       toast('Saved “' + title + '”');
     } catch (e) {
       toast('Save failed: ' + e.message, 'error');
@@ -954,7 +960,7 @@
     { id: 'export-pdf', label: 'Export as PDF', hint: '', icon: 'export', run: () => doExport('pdf') },
     { id: 'export-docx', label: 'Export as DOCX', hint: '', icon: 'export', run: () => doExport('docx') },
     { id: 'export-html', label: 'Export as HTML', hint: '', icon: 'export', run: () => doExport('html') },
-    { id: 'export-md', label: 'Export as Markdown to clipboard', hint: '', icon: 'export', run: () => doExport('md') },
+    { id: 'export-md', label: 'Copy note as plain text', hint: '', icon: 'export', run: () => doExport('md') },
     { id: 'close', label: 'Close current tab', hint: 'Ctrl W', icon: 'close', run: () => closeTab(S.active) },
     { id: 'template', label: 'New note from template', hint: '', icon: 'note', run: () => newFromTemplate() },
     { id: 'move-folder', label: 'Move note to folder', hint: '', icon: 'folder', run: () => moveCurrentNoteToFolder() },
@@ -1199,10 +1205,12 @@
     if (!el) return;
     const r = el.getBoundingClientRect();
     const pad = 6;
-    const x = Math.max(0, r.left - pad);
-    const y = Math.max(0, r.top - pad);
-    const w = r.width + pad * 2;
-    const h = r.height + pad * 2;
+    const x = Math.max(6, r.left - pad);
+    const y = Math.max(6, r.top - pad);
+    const sb = $('.statusbar');
+    const maxBottom = sb ? sb.getBoundingClientRect().top - 4 : window.innerHeight - 8;
+    const w = Math.min(r.width + pad * 2, window.innerWidth - x - 6);
+    const h = Math.max(24, Math.min(r.height + pad * 2, maxBottom - y));
 
     const hole = $('#tourHole');
     hole.style.top = y + 'px';

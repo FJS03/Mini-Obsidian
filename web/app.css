@@ -210,11 +210,13 @@ select {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 30px;
+  background-color: var(--raised);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23848CA3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 9px center;
   cursor: pointer;
 }
+select::-ms-expand { display: none; }
 select option { background: var(--surface); color: var(--text); }
 
 input[type="range"] {
@@ -1773,7 +1775,10 @@ body.split-vertical .gutter::after { inset: 4px 0; }
    target is ever required. */
 @media (max-width: 760px) {
   :root { --sidebar-w: 208px; }
-  .palette-trigger { display: none; }
+  .palette-trigger { padding: 0 8px; }
+  .side-actions { gap: 4px; padding: 0 8px 10px; }
+  .side-actions .btn-primary,
+  .side-actions .btn-ghost { padding: 0 7px; font-size: 11.5px; }
   .keys { grid-template-columns: 1fr; }
   .keys li:nth-last-child(2) { border-bottom: 1px solid var(--hairline); }
 }
@@ -1784,7 +1789,7 @@ body.split-vertical .gutter::after { inset: 4px 0; }
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background: var(--scrim);
+  background: transparent;
   animation: fade 160ms var(--ease-out);
 }
 .tour[hidden] { display: none; }
@@ -1794,7 +1799,7 @@ body.split-vertical .gutter::after { inset: 4px 0; }
   border-radius: 12px;
   outline: 2px solid var(--accent);
   outline-offset: 4px;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 9999px var(--scrim), 0 0 0 5px color-mix(in srgb, var(--accent) 22%, transparent);
   transition: all 220ms var(--ease);
   pointer-events: none;
 }

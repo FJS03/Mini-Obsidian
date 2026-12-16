@@ -541,13 +541,15 @@
         const cb = document.createElement('input');
         cb.type = 'checkbox';
         const span = document.createElement('span');
-        span.textContent = 'Task item';
+        span.innerHTML = '<br>';
         li.appendChild(cb);
         li.appendChild(span);
         ul.appendChild(li);
         const block = currentBlock(editorEl);
         if (block && block.parentElement === editorEl && !cleanSpaces(block.textContent).trim()) {
           block.replaceWith(ul);
+        } else if (block && block.parentElement === editorEl) {
+          block.after(ul);
         } else {
           editorEl.appendChild(ul);
         }
