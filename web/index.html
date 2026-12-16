@@ -13,13 +13,67 @@
       document.documentElement.setAttribute('data-theme', mode);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="app.css?v=6">
-  <script src="themes.js?v=6"></script>
-  <script src="graph.js?v=6" defer></script>
-  <script src="wysiwyg.js?v=6" defer></script>
-  <script src="plugins.js?v=6" defer></script>
+  <link rel="stylesheet" href="app.css?v=7">
+  <script src="themes.js?v=7"></script>
+  <script src="graph.js?v=7" defer></script>
+  <script src="wysiwyg.js?v=7" defer></script>
+  <script src="plugins.js?v=7" defer></script>
 </head>
 <body>
+
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splash-inner">
+    <svg class="splash-logo" viewBox="0 0 512 512" width="84" height="84">
+      <defs>
+        <linearGradient id="sp-tile" x1="0" y1="0" x2="0.4" y2="1">
+          <stop offset="0" stop-color="#1B2450"/>
+          <stop offset="0.55" stop-color="#0B1024"/>
+          <stop offset="1" stop-color="#04060F"/>
+        </linearGradient>
+        <radialGradient id="sp-glowV" cx="0.18" cy="0.12" r="0.85">
+          <stop offset="0" stop-color="#8E7BFF" stop-opacity="0.8"/>
+          <stop offset="0.5" stop-color="#6C5CE7" stop-opacity="0.2"/>
+          <stop offset="1" stop-color="#6C5CE7" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="sp-glowT" cx="0.88" cy="0.95" r="0.7">
+          <stop offset="0" stop-color="#35C7BC" stop-opacity="0.6"/>
+          <stop offset="1" stop-color="#35C7BC" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="sp-page" x1="0.1" y1="0" x2="0.9" y2="1">
+          <stop offset="0" stop-color="#FFFFFF"/>
+          <stop offset="0.6" stop-color="#EDF0F9"/>
+          <stop offset="1" stop-color="#BFC6DE"/>
+        </linearGradient>
+        <linearGradient id="sp-fold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#B9C1DC"/>
+          <stop offset="1" stop-color="#78809F"/>
+        </linearGradient>
+        <linearGradient id="sp-mark" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#A794FF"/>
+          <stop offset="0.55" stop-color="#6C5CE7"/>
+          <stop offset="1" stop-color="#35C7BC"/>
+        </linearGradient>
+        <linearGradient id="sp-edge" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#A794FF" stop-opacity="0.9"/>
+          <stop offset="0.45" stop-color="#34343E" stop-opacity="0.3"/>
+          <stop offset="1" stop-color="#35C7BC" stop-opacity="0.7"/>
+        </linearGradient>
+      </defs>
+      <rect width="512" height="512" rx="118" fill="url(#sp-tile)"/>
+      <rect width="512" height="512" rx="118" fill="url(#sp-glowV)"/>
+      <rect width="512" height="512" rx="118" fill="url(#sp-glowT)"/>
+      <rect x="5" y="5" width="502" height="502" rx="113" fill="none" stroke="url(#sp-edge)" stroke-width="3"/>
+      <g class="splash-page">
+        <path d="M160 76 H302 L380 154 V408 A28 28 0 0 1 352 436 H160 A28 28 0 0 1 132 408 V104 A28 28 0 0 1 160 76 Z" fill="url(#sp-page)"/>
+        <path d="M302 76 L380 154 H328 A26 26 0 0 1 302 128 Z" fill="url(#sp-fold)"/>
+        <rect class="splash-line l1" x="178" y="196" width="132" height="20" rx="10" fill="#2B3157"/>
+        <rect class="splash-line l2" x="178" y="250" width="132" height="20" rx="10" fill="#2B3157" opacity="0.7"/>
+        <rect class="splash-line l3" x="178" y="304" width="84" height="20" rx="10" fill="url(#sp-mark)"/>
+      </g>
+    </svg>
+    <div class="splash-title">Mini-Obsidian</div>
+  </div>
+</div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -59,7 +113,7 @@
 <header class="topbar">
   <button class="icon-btn" id="btnSidebar" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar"><svg><use href="#i-menu"/></svg></button>
   <div class="brand">
-    <span class="brand-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></span>
+    <img class="brand-icon" src="/icon.svg" alt="" width="22" height="22">
     <span class="brand-name">Mini-Obsidian</span>
   </div>
   <div class="crumbs" id="crumbs"><span>No note open</span></div>
@@ -347,7 +401,7 @@
             <div class="pane-card-logo" aria-hidden="true"><svg><use href="#i-mark"/></svg></div>
             <div>
               <h4>Mini-Obsidian</h4>
-              <p>Notes live as plain <code>.md</code> files in <code>notes/</code>. Templates live in <code>templates/</code>. Nothing is sent anywhere.</p>
+              <p>Your notes are saved on your computer inside the <code>notes</code> folder, and templates live in <code>templates</code>. Nothing is sent anywhere.</p>
             </div>
           </div>
           <div class="set-card">
@@ -535,7 +589,7 @@
       </div>
     </div>
     <canvas id="graphCanvas"></canvas>
-    <div class="graph-hint">Drag nodes to pin · Drag background to pan · Scroll to zoom · Double-click a node to open</div>
+    <div class="graph-hint">Drag dots to arrange · Drag background to pan · Scroll to zoom · Double-click a dot to open</div>
   </div>
 </div>
 
@@ -583,6 +637,6 @@
 <!-- Toasts -->
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=6" defer></script>
+<script src="app.js?v=7" defer></script>
 </body>
 </html>

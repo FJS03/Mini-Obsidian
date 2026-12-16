@@ -100,6 +100,71 @@
     });
   }
 
+  function pickLinkDialog() {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (v) => { if (settled) return; settled = true; resolve(v); };
+      const notes = (S.notes || []).slice(0, 60);
+      openDialog({
+        title: 'Insert link',
+        bodyHtml: '<p>Pick another note to link to, or paste a web address.</p>' +
+          '<input type="text" id="dialogLinkInput" placeholder="Search notes or paste https://..." autocomplete="off" spellcheck="false">' +
+          '<div class="dialog-choices" id="dialogLinkList" style="max-height:220px;overflow-y:auto;margin-top:10px"></div>',
+        onDismiss: () => finish(null),
+        actions: [
+          { label: 'Cancel', kind: 'ghost', onClick: () => { finish(null); } },
+          {
+            label: 'Insert link',
+            kind: 'primary',
+            onClick: () => {
+              const raw = ($('#dialogLinkInput').value || '').trim();
+              if (!raw) return false;
+              const exact = notes.find((n) => n.title.toLowerCase() === raw.toLowerCase());
+              finish(exact ? '[[' + exact.title + ']]' : raw);
+            },
+          },
+        ],
+        onMount() {
+          const inp = $('#dialogLinkInput');
+          const list = $('#dialogLinkList');
+          const renderList = (q) => {
+            const term = (q || '').trim().toLowerCase();
+            const hits = notes.filter((n) => !term || n.title.toLowerCase().includes(term)).slice(0, 20);
+            if (!hits.length) {
+              list.innerHTML = '<p class="rail-empty" style="padding:6px 0">No matching notes. Press Enter to use this as a web address.</p>';
+              return;
+            }
+            list.innerHTML = hits.map((n) =>
+              '<button type="button" class="dialog-choice" data-link-title="' + esc(n.title) + '">' +
+              icon('note') + '<span><strong>' + esc(n.title) + '</strong>' +
+              (n.folder ? '<small>' + esc(n.folder) + '</small>' : '') + '</span></button>'
+            ).join('');
+          };
+          renderList('');
+          inp.addEventListener('input', () => renderList(inp.value));
+          inp.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              const raw = inp.value.trim();
+              if (!raw) return;
+              const exact = notes.find((n) => n.title.toLowerCase() === raw.toLowerCase());
+              closeDialog(false);
+              finish(exact ? '[[' + exact.title + ']]' : raw);
+            }
+          });
+          list.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-link-title]');
+            if (!btn) return;
+            const title = btn.dataset.linkTitle;
+            closeDialog(false);
+            finish('[[' + title + ']]');
+          });
+        },
+      });
+    });
+  }
+  window.MiniPickLink = pickLinkDialog;
+
   // ---------------------------------------------------------------- context menu
 
   function closeCtxMenu() {
@@ -2107,6 +2172,17 @@
   }
 
   async function boot() {
+    const t0 = performance.now();
+    const hideSplash = async () => {
+      const sp = $('#splash');
+      if (!sp) return;
+      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const wait = reduced ? 0 : Math.max(0, 720 - (performance.now() - t0));
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      sp.classList.add('is-done');
+      setTimeout(() => sp.remove(), 320);
+    };
+
     loadSettings();
     applySettings();
     wire();
@@ -2114,6 +2190,7 @@
     try {
       await loadNotes();
     } catch (e) {
+      await hideSplash();
       toast('Server not reachable. Is Mini-Obsidian still running?', 'error');
       return;
     }
@@ -2159,6 +2236,7 @@
         toast,
       });
     }
+    await hideSplash();
     if (!localStorage.getItem(LS.seenHelp)) showWelcome();
   }
 

@@ -452,7 +452,14 @@ void Server::run(int port) {
     std::thread([](int p) {
         std::this_thread::sleep_for(std::chrono::milliseconds(400));
         std::string url = "http://127.0.0.1:" + std::to_string(p);
-        ShellExecuteA(NULL, "open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
+        std::string appArg = "--app=" + url;
+        HINSTANCE appRes = ShellExecuteA(NULL, "open", "msedge.exe", appArg.c_str(), NULL, SW_SHOWNORMAL);
+        if ((INT_PTR)appRes <= 32) {
+            appRes = ShellExecuteA(NULL, "open", "chrome.exe", appArg.c_str(), NULL, SW_SHOWNORMAL);
+        }
+        if ((INT_PTR)appRes <= 32) {
+            ShellExecuteA(NULL, "open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
+        }
     }, port).detach();
     svr.listen("127.0.0.1", port);
 }

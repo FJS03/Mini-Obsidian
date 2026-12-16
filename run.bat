@@ -17,11 +17,9 @@ if not exist "%APP%" (
 )
 
 start "Mini-Obsidian server" /min "%APP%"
-timeout /t 3 >nul
-start "" http://127.0.0.1:8080
 
 echo.
-echo Mini-Obsidian is running in your browser.
+echo Mini-Obsidian is starting in its own window.
 echo Keep the minimized "Mini-Obsidian server" window open while you use it.
 echo Close that window when you are finished.
 echo.

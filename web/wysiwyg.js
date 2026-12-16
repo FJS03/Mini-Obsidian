@@ -559,42 +559,64 @@
       case 'link': {
         const sel = window.getSelection();
         const selected = sel ? sel.toString() : '';
-        const target = prompt('Enter URL (https://...) or [[Note Title]]:', 'https://');
-        if (!target) break;
-        const t = target.trim();
-        const wm = t.match(/^\[\[([^\]]+)\]\]$/);
-        if (wm) {
-          const inner = wm[1];
-          const bar = inner.indexOf('|');
-          const label = selected || (bar >= 0 ? inner.slice(bar + 1) : inner);
-          const a = document.createElement('a');
-          a.className = 'wikilink';
-          a.setAttribute('data-wiki', selected && bar < 0 ? inner + '|' + selected : inner);
-          a.title = 'Ctrl+Click to open';
-          a.textContent = label;
-          if (sel && sel.rangeCount) {
-            const r = sel.getRangeAt(0);
-            r.deleteContents();
-            r.insertNode(a);
-            placeCaretAtEnd(a);
+        const savedRange = (sel && sel.rangeCount) ? sel.getRangeAt(0).cloneRange() : null;
+        const insertTarget = (target) => {
+          if (!target) return;
+          const t = target.trim();
+          if (!t) return;
+          editorEl.focus();
+          const curSel = window.getSelection();
+          if (savedRange && curSel) {
+            curSel.removeAllRanges();
+            curSel.addRange(savedRange);
           }
-        } else {
-          const clean = safeUrl(t);
-          if (!clean) break;
-          if (selected) document.execCommand('createLink', false, clean);
-          else {
+          const wm = t.match(/^\[\[([^\]]+)\]\]$/);
+          if (wm) {
+            const inner = wm[1];
+            const bar = inner.indexOf('|');
+            const label = selected || (bar >= 0 ? inner.slice(bar + 1) : inner);
             const a = document.createElement('a');
-            a.href = clean;
-            a.textContent = clean;
-            if (sel && sel.rangeCount) {
-              const r = sel.getRangeAt(0);
+            a.className = 'wikilink';
+            a.setAttribute('data-wiki', selected && bar < 0 ? inner + '|' + selected : inner);
+            a.title = 'Ctrl+Click to open';
+            a.textContent = label;
+            if (curSel && curSel.rangeCount) {
+              const r = curSel.getRangeAt(0);
               r.deleteContents();
               r.insertNode(a);
               placeCaretAtEnd(a);
+            } else {
+              editorEl.appendChild(a);
+              placeCaretAtEnd(a);
+            }
+          } else {
+            const clean = safeUrl(t);
+            if (!clean) return;
+            if (selected && savedRange) document.execCommand('createLink', false, clean);
+            else {
+              const a = document.createElement('a');
+              a.href = clean;
+              a.textContent = clean;
+              if (curSel && curSel.rangeCount) {
+                const r = curSel.getRangeAt(0);
+                r.deleteContents();
+                r.insertNode(a);
+                placeCaretAtEnd(a);
+              } else {
+                editorEl.appendChild(a);
+                placeCaretAtEnd(a);
+              }
             }
           }
+          onChanged();
+        };
+        if (typeof window.MiniPickLink === 'function') {
+          window.MiniPickLink(selected).then(insertTarget);
+          return;
         }
-        break;
+        const target = prompt('Enter URL (https://...) or [[Note Title]]:', 'https://');
+        insertTarget(target);
+        return;
       }
     }
     onChanged();
