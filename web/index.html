@@ -13,11 +13,11 @@
       document.documentElement.setAttribute('data-theme', mode);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="app.css?v=3">
-  <script src="themes.js?v=3"></script>
-  <script src="graph.js?v=3" defer></script>
-  <script src="wysiwyg.js?v=3" defer></script>
-  <script src="plugins.js?v=3" defer></script>
+  <link rel="stylesheet" href="app.css?v=6">
+  <script src="themes.js?v=6"></script>
+  <script src="graph.js?v=6" defer></script>
+  <script src="wysiwyg.js?v=6" defer></script>
+  <script src="plugins.js?v=6" defer></script>
 </head>
 <body>
 
@@ -69,7 +69,7 @@
     <span>Search notes or run a command…</span>
     <kbd>Ctrl K</kbd>
   </button>
-  <button class="btn-ghost btn-mode" id="btnWysiwyg" title="Toggle WYSIWYG editor (Ctrl+Shift+M)" aria-pressed="false">WYSIWYG</button>
+  <button class="btn-ghost btn-mode" id="btnWysiwyg" title="Switch between formatted writing and plain text (Ctrl+Shift+M)" aria-pressed="false">Formatted</button>
   <button class="icon-btn" id="btnGraph" title="Graph view (Ctrl+G)" aria-label="Graph view"><svg><use href="#i-graph"/></svg></button>
   <button class="icon-btn" id="btnExport" title="Export (Ctrl+E)" aria-label="Export"><svg><use href="#i-export"/></svg></button>
   <button class="icon-btn" id="btnTheme" title="Toggle light / dark" aria-label="Toggle theme"><svg><use href="#i-moon"/></svg></button>
@@ -144,8 +144,8 @@
           <button type="button" data-wcmd="link" title="Link or [[Wiki Link]]">Link</button>
           <button type="button" data-wcmd="hr" title="Horizontal rule">―</button>
         </div>
-        <textarea class="editor" id="editor" placeholder="Write Markdown here… Use #tags and [[Wiki Links]]." spellcheck="false"></textarea>
-        <div class="wysiwyg preview" id="wysiwygEditor" contenteditable="true" spellcheck="true" hidden aria-label="WYSIWYG Markdown editor" data-placeholder="Write here… Type # for heading, - for list, [] for task."></div>
+        <textarea class="editor" id="editor" placeholder="Plain text goes here. Click Formatted at the top to write like a word processor." spellcheck="false"></textarea>
+        <div class="wysiwyg preview" id="wysiwygEditor" contenteditable="true" spellcheck="true" hidden aria-label="Note text" data-placeholder="Start writing…"></div>
       </div>
       <div class="gutter" id="gutter" role="separator" aria-orientation="vertical" title="Drag to resize · double-click to reset"></div>
       <div class="pane pane-preview" id="panePreview">
@@ -254,7 +254,7 @@
               <select id="setUiFont"></select>
             </div>
             <div class="set-row">
-              <div class="set-text"><span class="set-title">Editor font</span><span class="set-desc">Monospace font in the Markdown editor</span></div>
+              <div class="set-text"><span class="set-title">Editor font</span><span class="set-desc">Font used in the plain text view</span></div>
               <select id="setMonoFont"></select>
             </div>
             <div class="set-row">
@@ -277,7 +277,7 @@
           </div>
           <div class="set-card">
             <div class="set-row">
-              <div class="set-text"><span class="set-title">Editor font size</span><span class="set-desc">Markdown source text</span></div>
+              <div class="set-text"><span class="set-title">Editor font size</span><span class="set-desc">Text size in the plain text view</span></div>
               <div class="set-pick">
                 <input type="range" id="setEditorSize" min="12" max="22" value="15">
                 <span class="field-val" id="valEditorSize">15px</span>
@@ -341,7 +341,7 @@
         <section class="settings-pane" data-pane="about">
           <div class="pane-head">
             <h3>About &amp; help</h3>
-            <p>Mini-Obsidian is a small offline notebook: Markdown files on disk, indexed locally.</p>
+            <p>Mini-Obsidian is a small notebook that works offline. Every note is a normal file on this computer.</p>
           </div>
           <div class="pane-card">
             <div class="pane-card-logo" aria-hidden="true"><svg><use href="#i-mark"/></svg></div>
@@ -401,7 +401,7 @@
         <section class="help-page" data-page="notes">
           <h3>Writing and reading</h3>
           <ul class="help-list">
-            <li><strong>Two ways to write.</strong> The normal view works like a word processor: select text and use the buttons above the page for bold, headings, lists and checkboxes. Click <em>Source</em> in the top bar to see and edit the plain text instead.</li>
+            <li><strong>Two ways to write.</strong> The normal view works like a word processor: select text and use the buttons above the page for bold, headings, lists and checkboxes. Click <em>Plain text</em> in the top bar to see and edit the raw text instead.</li>
             <li><strong>Preview.</strong> In the text view the right side shows the finished page. Drag the divider to resize it, or double-click the divider to split it evenly.</li>
             <li><strong>Jump to a line.</strong> In the text view, click any paragraph in the preview to put the cursor on that line.</li>
             <li><strong>Outline.</strong> Headings fill the Outline list on the right. Click one to jump to it.</li>
@@ -517,7 +517,7 @@
     <button class="menu-item" data-format="pdf"><span class="mi-ico"><svg><use href="#i-export"/></svg></span><span class="mi-text"><span>Export as PDF</span><small>Print-ready document</small></span><span class="menu-hint">.pdf</span></button>
     <button class="menu-item" data-format="docx"><span class="mi-ico"><svg><use href="#i-note"/></svg></span><span class="mi-text"><span>Export as DOCX</span><small>Editable in Word or LibreOffice</small></span><span class="menu-hint">.docx</span></button>
     <button class="menu-item" data-format="html"><span class="mi-ico"><svg><use href="#i-note"/></svg></span><span class="mi-text"><span>Export as HTML</span><small>One self-contained page</small></span><span class="menu-hint">.html</span></button>
-    <button class="menu-item" data-format="md"><span class="mi-ico"><svg><use href="#i-copy"/></svg></span><span class="mi-text"><span>Copy Markdown</span><small>Raw source to the clipboard</small></span><span class="menu-hint">clipboard</span></button>
+    <button class="menu-item" data-format="md"><span class="mi-ico"><svg><use href="#i-copy"/></svg></span><span class="mi-text"><span>Copy the plain text</span><small>Paste it anywhere</small></span><span class="menu-hint">clipboard</span></button>
   </div>
 </div>
 
@@ -583,6 +583,6 @@
 <!-- Toasts -->
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=3" defer></script>
+<script src="app.js?v=6" defer></script>
 </body>
 </html>

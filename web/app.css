@@ -1009,7 +1009,6 @@ body.split-vertical .gutter::after { inset: 4px 0; }
   z-index: 1000;
   display: flex;
   background: var(--scrim);
-  backdrop-filter: blur(8px) saturate(1.15);
   animation: fade 180ms var(--ease-out);
 }
 .overlay[hidden] { display: none; }

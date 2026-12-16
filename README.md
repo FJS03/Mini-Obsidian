@@ -33,6 +33,7 @@ Mini-Obsidian is a fast, local-first note app built to solve the memory-heavy pr
 
 ## Key Features
 
+- **Formatted writing by default:** buttons for bold, headings, lists and tick boxes — no symbols to remember. One click switches to plain text.
 - **Live Markdown preview:** the right-hand pane updates as you type, with headings, bold, italics, code blocks, tables, task lists, blockquotes, and `#tag` chips.
 - **Local-first and private:** notes are plain `.md` files in the `notes/` folder. No cloud, no accounts, no internet needed.
 - **Instant full-text search (SQLite FTS5):** searches titles and bodies in milliseconds.
@@ -43,7 +44,7 @@ Mini-Obsidian is a fast, local-first note app built to solve the memory-heavy pr
 - **Canvas graph:** `Ctrl+G` opens a physics-based graph (repulsion, springs, spatial hash) with hover highlight, drag-to-pin, zoom/pan, filter, and double-click to open.
 - **Tags & folder tree:** `#tag` anywhere in a note auto-indexes. Sidebar shows folders (from `notes/`), tags with counts, and recent notes. Click a tag to filter.
 - **Export:** `Ctrl+E` → PDF (print-ready), HTML (standalone, offline, no scripts), or Markdown (clipboard).
-- **Help & onboarding:** `F1` or `Ctrl+/` opens a complete guide; first run shows a welcome card.
+- **Help & onboarding:** `F1` or `Ctrl+/` opens a complete guide; first run shows a welcome card plus a four-step tour (replay it from `Ctrl+K` → "Show the quick tour").
 - **Safe by default:** note text is shown as text, never executed as HTML. All links sanitised.
 - **Automated QA:** 20 integration tests cover the full `create → read → search → update → rename → export → delete` lifecycle plus tags, daily notes, `data-line` anchors, and import idempotency.
 - **Hard to lose notes:** every note is a `.md` file; the app rebuilds from disk if the database is missing.
@@ -51,6 +52,13 @@ Mini-Obsidian is a fast, local-first note app built to solve the memory-heavy pr
 ---
 
 ## Quick Start (Windows)
+
+**No-build install (for users):** run **`dist\MiniObsidian-Setup.exe`**. It installs for the
+current Windows user (no admin prompt), adds a desktop and Start-menu entry, and appears in
+Settings → Apps → Installed apps for uninstalling. Uninstalling copies your notes to
+`Documents\Mini-Obsidian Notes` first. Build it again with `installer\build_installer.bat`.
+
+**For developers:**
 
 1. Double-click **`run.bat`**.
 2. The first run builds the app (a few minutes). After that it starts instantly.

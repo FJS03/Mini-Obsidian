@@ -56,5 +56,6 @@ Nothing is sent anywhere. There is no account and no internet connection.
 1. Open Windows Settings > Apps > Installed apps.
 2. Find "Mini-Obsidian" and choose Uninstall.
 
-You are asked whether to keep a copy of your notes in Documents before the app
-is removed. Uninstalling removes the app files; it does not touch anything else.
+Your notes are copied to "Documents\Mini-Obsidian Notes" before the app files are
+removed, so you can install again later and paste them back. Uninstalling removes
+the app files; it does not touch anything else.

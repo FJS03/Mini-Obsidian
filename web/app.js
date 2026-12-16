@@ -308,7 +308,7 @@
     if ($('#btnWysiwyg')) {
       $('#btnWysiwyg').classList.toggle('is-on', on);
       $('#btnWysiwyg').setAttribute('aria-pressed', String(on));
-      $('#btnWysiwyg').textContent = on ? 'Source' : 'WYSIWYG';
+      $('#btnWysiwyg').textContent = on ? 'Plain text' : 'Formatted';
     }
   }
 
@@ -706,7 +706,7 @@
         $('#editor').focus();
       }
     }
-    toast(S.settings.wysiwyg ? 'WYSIWYG editor enabled' : 'Markdown split mode');
+    toast(S.settings.wysiwyg ? 'Formatted writing on' : 'Plain text view on');
   }
 
   const schedulePreview = debounce(() => renderPreviewNow(), 120);
@@ -946,7 +946,7 @@
     { id: 'graph', label: 'Open graph view', hint: 'Ctrl G', icon: 'graph', run: () => Graph.open() },
     { id: 'theme', label: 'Toggle light / dark theme', hint: '', icon: 'sun', run: () => toggleTheme() },
     { id: 'preview', label: 'Toggle preview pane', hint: 'Ctrl P', icon: 'note', run: () => togglePreview() },
-    { id: 'wysiwyg', label: 'Toggle WYSIWYG editor', hint: 'Ctrl Shift M', icon: 'note', run: () => toggleWysiwyg() },
+    { id: 'wysiwyg', label: 'Switch between formatted writing and plain text', hint: 'Ctrl Shift M', icon: 'note', run: () => toggleWysiwyg() },
     { id: 'sidebar', label: 'Toggle sidebar', hint: 'Ctrl B', icon: 'menu', run: () => toggleSidebar() },
     { id: 'settings', label: 'Open settings', hint: 'Ctrl ,', icon: 'gear', run: () => openSettings() },
     { id: 'help', label: 'Open help and guide', hint: 'F1', icon: 'help', run: () => openHelp() },
@@ -1171,12 +1171,15 @@
   function closeHelp() { $('#helpOverlay').hidden = true; }
 
   function showWelcome() {
+    // The welcome card says the same things as the empty state; show one, not both.
+    $('#emptyState').hidden = true;
     $('#welcomeOverlay').hidden = false;
     $('#btnWelcomeStart').focus();
   }
 
   function dismissWelcome() {
     $('#welcomeOverlay').hidden = true;
+    if (!activeTab()) $('#emptyState').hidden = false;
     try { localStorage.setItem(LS.seenHelp, '1'); } catch (e) {}
   }
 
@@ -1412,10 +1415,10 @@
       { head: true, label: note.title },
       { label: 'Open', icon: 'note', run: () => openNote(noteId) },
       { label: 'Move to folder…', icon: 'folder', run: () => moveNoteToFolder(noteId) },
-      { label: 'Copy [[wiki link]]', icon: 'link', run: async () => {
+      { label: 'Copy a link to this note', icon: 'link', run: async () => {
         try {
           await navigator.clipboard.writeText('[[' + note.title + ']]');
-          toast('Copied [[wiki link]]', 'ok');
+          toast('Link copied. Paste it into another note.', 'ok');
         } catch (e) { toast('Clipboard blocked by the browser.', 'error'); }
       } },
       { sep: true },
