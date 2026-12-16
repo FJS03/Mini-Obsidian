@@ -850,7 +850,7 @@
     if (!tab) { host.innerHTML = '<span class="rail-empty">Headings appear here.</span>'; return; }
     const scope = S.settings.wysiwyg ? '#wysiwygEditor' : '#preview';
     const heads = $$(scope + ' h1, ' + scope + ' h2, ' + scope + ' h3, ' + scope + ' h4, ' + scope + ' h5, ' + scope + ' h6');
-    if (!heads.length) { host.innerHTML = '<span class="rail-empty">No headings yet. Start a line with #.</span>'; return; }
+    if (!heads.length) { host.innerHTML = '<span class="rail-empty">No headings yet. Use the H1–H3 buttons above the page.</span>'; return; }
     host.innerHTML = heads.map((h, i) => {
       const lvl = parseInt(h.tagName.slice(1), 10);
       h.id = 'h-' + i;
@@ -878,10 +878,10 @@
       ]);
       $('#backlinks').innerHTML = back.length
         ? back.map((n) => '<button class="rail-item" data-note="' + n.id + '">' + esc(n.title) + '</button>').join('')
-        : '<span class="rail-empty">Nothing links here yet. Type <code>[[' + esc(tabLabel(tab)) + ']]</code> in another note.</span>';
+        : '<span class="rail-empty">No other note links to this one yet.</span>';
       $('#outlinks').innerHTML = out.length
         ? out.map((n) => '<button class="rail-item" data-note="' + n.id + '">' + esc(n.title) + '</button>').join('')
-        : '<span class="rail-empty">No outgoing links. Use <code>[[Note title]]</code>.</span>';
+        : '<span class="rail-empty">This note does not link to another note yet.</span>';
     } catch (e) {
       $('#backlinks').innerHTML = '<span class="rail-empty">Could not load links.</span>';
     }
@@ -950,6 +950,7 @@
     { id: 'sidebar', label: 'Toggle sidebar', hint: 'Ctrl B', icon: 'menu', run: () => toggleSidebar() },
     { id: 'settings', label: 'Open settings', hint: 'Ctrl ,', icon: 'gear', run: () => openSettings() },
     { id: 'help', label: 'Open help and guide', hint: 'F1', icon: 'help', run: () => openHelp() },
+    { id: 'tour', label: 'Show the quick tour', hint: 'guided walkthrough', icon: 'book', run: () => startTour() },
     { id: 'export-pdf', label: 'Export as PDF', hint: '', icon: 'export', run: () => doExport('pdf') },
     { id: 'export-docx', label: 'Export as DOCX', hint: '', icon: 'export', run: () => doExport('docx') },
     { id: 'export-html', label: 'Export as HTML', hint: '', icon: 'export', run: () => doExport('html') },
@@ -1177,6 +1178,83 @@
   function dismissWelcome() {
     $('#welcomeOverlay').hidden = true;
     try { localStorage.setItem(LS.seenHelp, '1'); } catch (e) {}
+  }
+
+  // ------------------------------------------------------- guided tour
+
+  const TOUR = [
+    { sel: '#btnNew', title: 'Start here', text: 'Click New note to begin a page. What you type is saved by itself, so there is no Save button to forget.' },
+    { sel: '#btnPalette', title: 'Find any note', text: 'Press Ctrl+K and type a few words. The same box also opens today\u2019s page and runs other actions.' },
+    { sel: '#sidebar', title: 'Everything lives here', text: 'All your notes and folders are listed on the left. Right-click a note to move it, rename it or delete it.' },
+    { sel: '#btnHelp', title: 'Help is one key away', text: 'Press F1 whenever you are stuck. You can replay this tour later from the search box: type "tour".' },
+  ];
+  let tourAt = 0;
+
+  function layoutTour() {
+    const step = TOUR[tourAt];
+    const el = step && $(step.sel);
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const pad = 6;
+    const x = Math.max(0, r.left - pad);
+    const y = Math.max(0, r.top - pad);
+    const w = r.width + pad * 2;
+    const h = r.height + pad * 2;
+
+    const hole = $('#tourHole');
+    hole.style.top = y + 'px';
+    hole.style.left = x + 'px';
+    hole.style.width = w + 'px';
+    hole.style.height = h + 'px';
+
+    const card = $('#tourCard');
+    const gap = 14;
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const cw = card.offsetWidth;
+    const ch = card.offsetHeight;
+
+    let top;
+    let left;
+    const fitsBelow = r.bottom + gap + ch <= vh - 12;
+    const fitsRight = r.right + gap + cw <= vw - 12;
+    if (fitsBelow && r.height < vh * 0.5) {
+      top = r.bottom + gap;
+      left = r.left;
+    } else if (fitsRight) {
+      top = Math.min(Math.max(12, r.top), vh - ch - 12);
+      left = r.right + gap;
+    } else {
+      top = Math.max(12, r.top - ch - gap);
+      left = r.left;
+    }
+    left = Math.min(Math.max(12, left), vw - cw - 12);
+    card.style.top = top + 'px';
+    card.style.left = left + 'px';
+  }
+
+  function tourGoto(i) {
+    tourAt = Math.max(0, Math.min(TOUR.length - 1, i));
+    const step = TOUR[tourAt];
+    $('#tourStep').textContent = (tourAt + 1) + ' of ' + TOUR.length;
+    $('#tourTitle').textContent = step.title;
+    $('#tourText').textContent = step.text;
+    $('#btnTourBack').disabled = tourAt === 0;
+    $('#btnTourNext').textContent = tourAt === TOUR.length - 1 ? 'Done' : 'Next';
+    layoutTour();
+  }
+
+  function startTour() {
+    tourAt = 0;
+    $('#tour').hidden = false;
+    tourGoto(0);
+    setTimeout(layoutTour, 40);
+    $('#btnTourNext').focus();
+  }
+
+  function endTour() {
+    $('#tour').hidden = true;
+    try { localStorage.setItem('mo.tourDone', '1'); } catch (e) {}
   }
 
   function togglePreview() {
@@ -1863,9 +1941,27 @@
         if (tab) showHelpPage(tab.dataset.help);
       });
     }
-    $('#btnWelcomeStart').onclick = dismissWelcome;
+    $('#btnWelcomeStart').onclick = () => {
+      const firstRun = !localStorage.getItem('mo.tourDone');
+      dismissWelcome();
+      if (firstRun) startTour(); else newNote();
+    };
     if ($('#btnWelcomeHelp')) $('#btnWelcomeHelp').onclick = () => { dismissWelcome(); openHelp(); };
     $('#welcomeOverlay').addEventListener('mousedown', (e) => { if (e.target.id === 'welcomeOverlay') dismissWelcome(); });
+
+    // walkthrough
+    if ($('#tour')) {
+      $('#btnTourNext').onclick = () => { if (tourAt >= TOUR.length - 1) endTour(); else tourGoto(tourAt + 1); };
+      $('#btnTourBack').onclick = () => tourGoto(tourAt - 1);
+      $('#btnTourSkip').onclick = endTour;
+      window.addEventListener('resize', () => { if (!$('#tour').hidden) layoutTour(); });
+      document.addEventListener('keydown', (e) => {
+        if ($('#tour').hidden) return;
+        if (e.key === 'Escape') { e.stopPropagation(); endTour(); }
+        else if (e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); $('#btnTourNext').click(); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); $('#btnTourBack').click(); }
+      }, true);
+    }
 
     // export
     $('#exportOverlay').addEventListener('click', (e) => {

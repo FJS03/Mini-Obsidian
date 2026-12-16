@@ -13,11 +13,11 @@
       document.documentElement.setAttribute('data-theme', mode);
     } catch (e) {}
   </script>
-  <link rel="stylesheet" href="app.css?v=2">
-  <script src="themes.js?v=2"></script>
-  <script src="graph.js?v=2" defer></script>
-  <script src="wysiwyg.js?v=2" defer></script>
-  <script src="plugins.js?v=2" defer></script>
+  <link rel="stylesheet" href="app.css?v=3">
+  <script src="themes.js?v=3"></script>
+  <script src="graph.js?v=3" defer></script>
+  <script src="wysiwyg.js?v=3" defer></script>
+  <script src="plugins.js?v=3" defer></script>
 </head>
 <body>
 
@@ -372,7 +372,7 @@
     <div class="panel-head">
       <div>
         <h2>Mini-Obsidian Guide</h2>
-        <p class="panel-sub">Plain Markdown files stored locally under <code>notes/</code></p>
+        <p class="panel-sub">Everything you need to know, in plain words</p>
       </div>
       <button class="icon-btn" id="btnHelpClose" aria-label="Close help"><svg><use href="#i-close"/></svg></button>
     </div>
@@ -388,93 +388,97 @@
       <div class="help-pages" id="helpPages">
         <section class="help-page is-active" data-page="start">
           <h3>Getting started</h3>
-          <p class="lead">Mini-Obsidian stores every note as a regular <code>.md</code> file inside <code>notes/</code> and indexes them locally with SQLite FTS5.</p>
+          <p class="lead">Every note is a normal text file saved on your computer. Nothing is sent to the internet, and there is no account to create.</p>
           <ol class="help-steps">
-            <li><strong>Create a note.</strong> Click <em>New note</em> or press <kbd>Ctrl</kbd>+<kbd>T</kbd>. Changes autosave after a brief pause, or press <kbd>Ctrl</kbd>+<kbd>S</kbd>.</li>
-            <li><strong>Open anything fast.</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (or <kbd>/</kbd> outside text boxes) for the Command Palette. It searches note titles and runs app actions in one list.</li>
-            <li><strong>Open today’s daily note.</strong> Click <em>Daily</em> in the sidebar to open or create today’s note under <code>notes/Daily/</code>.</li>
-            <li><strong>Close tabs safely.</strong> Tabs remember what you had open. Right-click a note in the sidebar for quick actions.</li>
+            <li><strong>Write something.</strong> Click <em>New note</em> or press <kbd>Ctrl</kbd>+<kbd>T</kbd>, then type. Your work is saved by itself after a short pause, so there is nothing to press.</li>
+            <li><strong>Find any note.</strong> Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and type a few words. The same box also runs actions, like opening today's note.</li>
+            <li><strong>Start today's page.</strong> Click <em>Daily</em> in the sidebar. It makes today's date if it does not exist yet.</li>
+            <li><strong>Keep the app running.</strong> Leave the small black "mini_obsidian" window open while you write. Close it when you are done; your notes stay saved.</li>
           </ol>
-          <div class="help-note">Everything runs offline on your machine. Your <code>notes/</code> folder can be opened or backed up with any editor.</div>
+          <div class="help-note">Your notes live in the <code>notes</code> folder inside the app folder. You can copy that folder to a USB stick or a backup drive with Windows Explorer.</div>
         </section>
 
         <section class="help-page" data-page="notes">
-          <h3>Editor &amp; preview</h3>
+          <h3>Writing and reading</h3>
           <ul class="help-list">
-            <li><strong>Split view.</strong> Type Markdown on the left and see the rendered page on the right. Drag the divider to resize; double-click it to reset to 50/50.</li>
-            <li><strong>WYSIWYG mode.</strong> Click <em>WYSIWYG</em> in the top bar (or press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) to edit formatted headings, lists, checkboxes and tables directly while saving clean Markdown. The toolbar above the page applies formatting.</li>
-            <li><strong>Click to jump.</strong> Click any heading, paragraph or list item in the preview to place the cursor at that source line in the editor.</li>
-            <li><strong>Outline rail.</strong> Headings automatically fill the Outline panel on the right. Click one to scroll to it.</li>
-            <li><strong>Focus mode.</strong> Press <kbd>Ctrl</kbd>+<kbd>P</kbd> to hide the preview pane, or <kbd>Ctrl</kbd>+<kbd>B</kbd> to hide the sidebar.</li>
-            <li><strong>Markdown support.</strong> Headings, bold, italic, strikethrough, lists, task checkboxes, tables, blockquotes, fenced code blocks, links, images, horizontal rules, inline <code>#tags</code> and <code>[[Wiki Links]]</code>.</li>
+            <li><strong>Two ways to write.</strong> The normal view works like a word processor: select text and use the buttons above the page for bold, headings, lists and checkboxes. Click <em>Source</em> in the top bar to see and edit the plain text instead.</li>
+            <li><strong>Preview.</strong> In the text view the right side shows the finished page. Drag the divider to resize it, or double-click the divider to split it evenly.</li>
+            <li><strong>Jump to a line.</strong> In the text view, click any paragraph in the preview to put the cursor on that line.</li>
+            <li><strong>Outline.</strong> Headings fill the Outline list on the right. Click one to jump to it.</li>
+            <li><strong>More room.</strong> Press <kbd>Ctrl</kbd>+<kbd>P</kbd> to hide the preview, or <kbd>Ctrl</kbd>+<kbd>B</kbd> to hide the sidebar. Press again to bring it back.</li>
+            <li><strong>Text styles.</strong> Headings, bold, italic, strikethrough, lists, tick boxes, tables, quotes, code blocks, links, images, <code>#tags</code> and <code>[[links]]</code> all work.</li>
           </ul>
         </section>
 
         <section class="help-page" data-page="folders">
-          <h3>Folders &amp; tags</h3>
+          <h3>Folders and tags</h3>
           <ul class="help-list">
-            <li><strong>Nested folders.</strong> Click the new-folder button in the sidebar and enter a path such as <code>projects/2026</code> or <code>a/b/c</code>. Folders are created on disk immediately.</li>
-            <li><strong>Move notes.</strong> Right-click any note in the sidebar and choose <em>Move to folder…</em>, or run <em>Move note to folder</em> in the Command Palette. Pick an existing folder or type a new path.</li>
-            <li><strong>Rename notes.</strong> Click the title field at the top of the editor and edit it. Saving renames the file on disk.</li>
-            <li><strong>Tags.</strong> Write <code>#tag</code> anywhere outside code blocks. Tags appear in the sidebar with note counts; click one to filter, click the filter chip above the list to clear it. Clicking a tag pill in the preview also filters.</li>
+            <li><strong>New folder.</strong> Click the folder button next to <em>New note</em> and type a name. For a folder inside a folder, type it like <code>projects/2026</code>.</li>
+            <li><strong>Move a note.</strong> Right-click the note in the sidebar and choose <em>Move to folder…</em>. Pick a folder from the list or type a new name.</li>
+            <li><strong>Rename a note.</strong> Click the big title at the top of the page and type a new name. The file on disk is renamed for you.</li>
+            <li><strong>Tags.</strong> Type <code>#idea</code> anywhere in a note. Tags show up in the sidebar with counts. Click a tag to see only those notes; click the chip above the list to clear it.</li>
           </ul>
         </section>
 
         <section class="help-page" data-page="links">
-          <h3>Wiki links &amp; graph</h3>
+          <h3>Links and the graph</h3>
           <ul class="help-list">
-            <li><strong>Link notes.</strong> Write <code>[[Other Note]]</code> or <code>[[Other Note|display text]]</code>. Ctrl-click a link in the WYSIWYG editor to open it.</li>
-            <li><strong>Backlinks &amp; outgoing links.</strong> The right rail lists every note linking to or from the active note.</li>
-            <li><strong>Graph view.</strong> Press <kbd>Ctrl</kbd>+<kbd>G</kbd> to explore your vault visually. Drag nodes to pin them, drag the background to pan, scroll to zoom, and double-click a node to open it. Use the filter box to spotlight matching notes.</li>
-            <li><strong>Re-layout.</strong> The <em>Re-layout</em> button restarts the physics simulation so the graph settles into a clean shape.</li>
+            <li><strong>Link two notes.</strong> Type <code>[[Other Note]]</code> to point at another note, or <code>[[Other Note|any words]]</code> to show your own text. Ctrl-click a link to open it.</li>
+            <li><strong>Backlinks.</strong> The right side lists the notes that link to this one and the ones it links to.</li>
+            <li><strong>Graph.</strong> Press <kbd>Ctrl</kbd>+<kbd>G</kbd> to see every note as a dot, joined where they link. Drag a dot to move it, drag the background to pan, scroll to zoom, double-click a dot to open that note.</li>
+            <li><strong>Re-layout.</strong> If the picture looks tangled, click <em>Re-layout</em> to arrange it again.</li>
           </ul>
         </section>
 
         <section class="help-page" data-page="export">
-          <h3>Export &amp; templates</h3>
-          <p>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> or click the Export icon in the top bar to save a note as <strong>PDF</strong>, <strong>DOCX</strong>, standalone <strong>HTML</strong>, or copy raw <strong>Markdown</strong> to the clipboard.</p>
+          <h3>Saving copies and templates</h3>
+          <p>Press <kbd>Ctrl</kbd>+<kbd>E</kbd> or click the download icon in the top bar. You can save the note as <strong>PDF</strong>, as a Word document (<strong>DOCX</strong>), or as a single <strong>HTML</strong> page. You can also copy the plain text to the clipboard.</p>
           <h4>Templates</h4>
           <ul class="help-list">
-            <li>Put reusable <code>.md</code> files in the <code>templates/</code> folder. Three examples ship with the app.</li>
-            <li>Run <em>New note from template</em> in the Command Palette and choose a template from the list.</li>
-            <li>Placeholders <code>{{title}}</code>, <code>{{date}}</code> and <code>{{time}}</code> are filled in once, when the note is created.</li>
+            <li>Three ready-made templates come with the app: meeting notes, a project page and a daily page.</li>
+            <li>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> and choose <em>New note from template</em>, then pick one from the list.</li>
+            <li>Your own templates are plain files in the <code>templates</code> folder. Words like <code>{{title}}</code> and <code>{{date}}</code> are filled in when the note is created.</li>
           </ul>
-          <h4>Plugins</h4>
+          <h4>Add-ons</h4>
           <ul class="help-list">
-            <li>Place an extension under <code>plugins/&lt;id&gt;/plugin.json</code> and enable it in Settings → Plugins.</li>
-            <li>Each plugin runs inside an isolated sandbox frame with no direct DOM or network access. Enabled plugin commands appear in the Command Palette.</li>
+            <li>Extra features live in the <code>plugins</code> folder and are switched on in Settings → Plugins.</li>
+            <li>Each add-on is kept separate from the app and cannot reach your files or the internet on its own.</li>
           </ul>
         </section>
 
         <section class="help-page" data-page="faq">
-          <h3>FAQ &amp; shortcuts</h3>
+          <h3>Questions and shortcuts</h3>
           <div class="help-faq">
             <details open>
-              <summary>Where are my notes stored?</summary>
-              <p>As plain <code>.md</code> files under the app’s <code>notes/</code> folder, one file per note. Delete a file there and it disappears from the app on the next refresh.</p>
+              <summary>Where are my notes?</summary>
+              <p>In the <code>notes</code> folder inside the app folder, one file per note. If you delete a file there, the note disappears from the app the next time it starts.</p>
             </details>
             <details>
-              <summary>Does it work offline?</summary>
-              <p>Yes. The server runs on your machine and the interface loads no external scripts, fonts or images.</p>
+              <summary>Does it work without internet?</summary>
+              <p>Yes. Everything runs on your computer. No page, font or image is downloaded from the internet.</p>
             </details>
             <details>
-              <summary>How do I change theme, fonts or zoom?</summary>
-              <p>Open Settings with <kbd>Ctrl</kbd>+<kbd>,</kbd>. Appearance has a 31-theme gallery, scheme switch and font choices; Editor &amp; reading has sizes and line width.</p>
+              <summary>How do I change colours, text size or zoom?</summary>
+              <p>Press <kbd>Ctrl</kbd>+<kbd>,</kbd> to open Settings. <em>Appearance</em> has 31 colour themes and font choices. <em>Editor &amp; reading</em> has text sizes and page width.</p>
             </details>
             <details>
-              <summary>Why did a closed tab ask about unsaved changes?</summary>
-              <p>A note still waiting to autosave is marked with a dot on its tab. Closing it asks first so nothing is lost.</p>
+              <summary>Why did closing a tab ask about unsaved changes?</summary>
+              <p>A dot on the tab means the note is still being saved. The app asks before closing so nothing is lost.</p>
+            </details>
+            <details>
+              <summary>I forgot my notes folder. What now?</summary>
+              <p>Press <kbd>F1</kbd> and read this page, or look in <code>%LOCALAPPDATA%\Programs\Mini-Obsidian\notes</code> with Windows Explorer.</p>
             </details>
           </div>
           <table class="help-table">
             <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
             <tbody>
-              <tr><td>Command palette</td><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td></tr>
-              <tr><td>New / close tab</td><td><kbd>Ctrl</kbd> + <kbd>T</kbd> / <kbd>Ctrl</kbd> + <kbd>W</kbd></td></tr>
-              <tr><td>Save note</td><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td></tr>
-              <tr><td>Toggle sidebar / preview</td><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
+              <tr><td>Search notes and actions</td><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td></tr>
+              <tr><td>New note / close tab</td><td><kbd>Ctrl</kbd> + <kbd>T</kbd> / <kbd>Ctrl</kbd> + <kbd>W</kbd></td></tr>
+              <tr><td>Save now</td><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td></tr>
+              <tr><td>Hide sidebar / hide preview</td><td><kbd>Ctrl</kbd> + <kbd>B</kbd> / <kbd>Ctrl</kbd> + <kbd>P</kbd></td></tr>
               <tr><td>Graph / export / settings</td><td><kbd>Ctrl</kbd> + <kbd>G</kbd> / <kbd>E</kbd> / <kbd>,</kbd></td></tr>
-              <tr><td>History back / forward</td><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></td></tr>
+              <tr><td>Back / forward</td><td><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></td></tr>
             </tbody>
           </table>
         </section>
@@ -560,9 +564,25 @@
   </div>
 </div>
 
+<!-- First-run walkthrough -->
+<div class="tour" id="tour" hidden>
+  <div class="tour-hole" id="tourHole" aria-hidden="true"></div>
+  <div class="tour-card" id="tourCard" role="dialog" aria-live="polite" aria-labelledby="tourTitle">
+    <span class="tour-step" id="tourStep">1 of 4</span>
+    <h3 id="tourTitle">Title</h3>
+    <p id="tourText">Text</p>
+    <div class="tour-actions">
+      <button class="btn-ghost" id="btnTourSkip">Skip</button>
+      <span class="tour-spacer"></span>
+      <button class="btn-ghost" id="btnTourBack">Back</button>
+      <button class="btn-primary" id="btnTourNext">Next</button>
+    </div>
+  </div>
+</div>
+
 <!-- Toasts -->
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="app.js?v=2" defer></script>
+<script src="app.js?v=3" defer></script>
 </body>
 </html>
