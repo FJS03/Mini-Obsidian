@@ -1,0 +1,60 @@
+MINI-OBSIDIAN - QUICK START
+===========================
+
+Thank you for installing Mini-Obsidian.
+This sheet takes two minutes to read and covers everything you need.
+
+
+1. OPEN THE APP
+---------------
+Double-click "Mini-Obsidian" on your desktop, or find it in the Start menu.
+
+Your browser opens the app. That is normal: Mini-Obsidian runs quietly in the
+background and you write in the browser window. Keep that window open while you
+work. Close the small "mini_obsidian" console window when you are finished.
+
+
+2. WRITE A NOTE
+---------------
+1. Click "+ New note" on the left.
+2. Type a title in the big heading at the top of the page.
+3. Click under the heading and start writing.
+
+Use the buttons above the page for bold, headings and lists. You do not need to
+remember any codes or symbols.
+
+
+3. FIND THINGS AGAIN
+--------------------
+- Search everything:  press Ctrl+K and start typing.
+- See all your notes: they are listed on the left.
+- Sort notes:         drag a note onto a folder, or right-click it.
+- Read the guide:     press F1 at any time.
+- See how notes link: press Ctrl+G.
+
+
+4. WHERE YOUR NOTES LIVE
+------------------------
+Every note is a normal text file inside the app folder:
+
+    %LOCALAPPDATA%\Programs\Mini-Obsidian\notes
+
+You can open, copy or back up that folder with Windows Explorer at any time.
+Nothing is sent anywhere. There is no account and no internet connection.
+
+
+5. IF SOMETHING LOOKS WRONG
+---------------------------
+- The browser shows nothing: make sure the "mini_obsidian" window is still open,
+  then reload the page.
+- A note will not save: check that the app folder is not read-only.
+- Start over: close the app, then open it again. Your notes are safe.
+
+
+6. UNINSTALLING
+---------------
+1. Open Windows Settings > Apps > Installed apps.
+2. Find "Mini-Obsidian" and choose Uninstall.
+
+You are asked whether to keep a copy of your notes in Documents before the app
+is removed. Uninstalling removes the app files; it does not touch anything else.

@@ -145,7 +145,8 @@
     previewSize: 17,
     width: 'normal',
     tabSize: 4,
-    wysiwyg: false,
+    // Beginners start in the word-processor view; the toolbar replaces typing Markdown.
+    wysiwyg: true,
   };
   const LS = { settings: 'mo.settings', tabs: 'mo.tabs', folders: 'mo.folders', split: 'mo.split', seenHelp: 'mo.seenHelp' };
 
@@ -747,7 +748,35 @@
 
   async function autosave() {
     const tab = activeTab();
-    if (!tab || tab.id == null || !tab.dirty) return;
+    if (!tab || !tab.dirty) return;
+
+    // A brand-new note is created here too, so typing a few words and walking
+    // away never loses the text. It is titled from its first line when blank.
+    if (tab.id == null) {
+      const firstLine = (tab.content || '').split('\n').map((l) => l.trim()).find(Boolean) || '';
+      if (!tab.title.trim() && !firstLine) return;
+      const title = tab.title.trim() || firstLine.replace(/^#+\s*/, '').slice(0, 60) || 'Untitled';
+      try {
+        const res = await jsonPost('/api/notes', { title, content: tab.content });
+        if (!res.id || res.id < 1) { setState('Autosave failed', true); return; }
+        tab.id = res.id;
+        tab.title = title;
+        tab.savedTitle = title;
+        tab.savedContent = tab.content;
+        tab.dirty = false;
+        if ($('#noteTitle').value === '') $('#noteTitle').value = title;
+        pushHistory(res.id);
+        renderTabs();
+        await loadNotes();
+        const crumb = $('#crumbs .crumb-last');
+        if (crumb) crumb.textContent = title;
+        updateStatus();
+      } catch (e) {
+        setState('Autosave failed', true);
+      }
+      return;
+    }
+
     // An empty title keeps the old one, so a half-typed name never renames the file.
     const title = tab.title.trim() || tab.savedTitle;
     try {
@@ -1625,6 +1654,14 @@
 
     // editor
     $('#noteTitle').addEventListener('input', () => onEditorInput('title'));
+    // Enter jumps from the title into the body, the way a beginner expects.
+    $('#noteTitle').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const target = S.settings.wysiwyg ? $('#wysiwygEditor') : $('#editor');
+        if (target) target.focus();
+      }
+    });
     $('#editor').addEventListener('input', () => onEditorInput('content'));
     $('#editor').addEventListener('keydown', (e) => {
       if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey) {

@@ -11,6 +11,9 @@
 #include <filesystem>
 #include <sstream>
 #include <fstream>
+#include <thread>
+#include <chrono>
+#include <shellapi.h>
 
 namespace fs = std::filesystem;
 
@@ -446,5 +449,10 @@ void Server::run(int port) {
     });
 
     std::cout << "Mini-Obsidian running at http://127.0.0.1:" << port << std::endl;
+    std::thread([](int p) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        std::string url = "http://127.0.0.1:" + std::to_string(p);
+        ShellExecuteA(NULL, "open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
+    }, port).detach();
     svr.listen("127.0.0.1", port);
 }
