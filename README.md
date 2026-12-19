@@ -62,10 +62,9 @@ Settings → Apps → Installed apps for uninstalling. Uninstalling copies your 
 
 1. Double-click **`run.bat`**.
 2. The first run builds the app (a few minutes). After that it starts instantly.
-3. Your browser opens at <http://127.0.0.1:8080>.
-4. Write notes in the editor and watch the preview on the right. `Ctrl + S` saves immediately.
-
-To stop the app, close the minimised **"Mini-Obsidian server"** window.
+3. Mini-Obsidian opens in a normal browser window (Zen if installed, then Chrome, then Edge), with its address bar and tabs visible.
+4. Leave the minimized **"Mini-Obsidian server"** window running while you work. Closing it stops the app.
+5. Write notes in the editor and watch the preview on the right. `Ctrl + S` saves immediately.
 
 ### Manual build
 

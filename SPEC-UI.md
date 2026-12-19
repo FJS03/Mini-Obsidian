@@ -121,9 +121,13 @@ should not look the same.
 - Radii: 4 (inputs, buttons), 8 (panels), 12 (overlays).
 - Motion: 120 ms for hover/press, 200 ms for panels, easing
   `cubic-bezier(.2,.8,.2,1)`.
-- Every animation is wrapped in `@media (prefers-reduced-motion: reduce)`.
+- Reduced motion: system and app settings shorten animations to 1 ms.
 - Motion rules followed: answer within 400 ms, never lock input, grow panels
   from the click origin, ease both ends.
+- Startup: show the workspace immediately while local notes load. When the
+  restored note is ready, briefly draw its real sidebar marker and tab accent;
+  skip this cue when reduced motion is active. Never hold the workspace open
+  for animation.
 
 ### 3.4 Layout
 

@@ -964,6 +964,7 @@
     const el = $('#stState');
     el.textContent = text;
     el.classList.toggle('is-dirty', !!isError);
+    el.classList.toggle('is-loading', text === 'Opening local notes…');
   }
 
   function updateStatus() {
@@ -2171,32 +2172,30 @@
     renderTabs(); renderEditor(); renderSidebar(); renderSideFoot();
   }
 
-  async function boot() {
-    const t0 = performance.now();
-    const hideSplash = async () => {
-      const sp = $('#splash');
-      if (!sp) return;
-      const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const wait = reduced ? 0 : Math.max(0, 720 - (performance.now() - t0));
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      sp.classList.add('is-done');
-      setTimeout(() => sp.remove(), 320);
-    };
+  function cueWorkspaceReady() {
+    if (document.documentElement.dataset.motion === 'reduced') return;
+    const targets = [$('.tab.is-active'), $('#secFolders .note-row.is-active')].filter(Boolean);
+    targets.forEach((el) => el.classList.add('is-opening'));
+    if (targets.length) setTimeout(() => targets.forEach((el) => el.classList.remove('is-opening')), 300);
+  }
 
+  async function boot() {
     loadSettings();
     applySettings();
     wire();
     wireGutter();
+    setState('Opening local notes…');
     try {
       await loadNotes();
     } catch (e) {
-      await hideSplash();
+      setState('Server unavailable', true);
       toast('Server not reachable. Is Mini-Obsidian still running?', 'error');
       return;
     }
     await restoreTabs();
     if (activeTab()) renderRail(activeTab());
     updateStatus();
+    cueWorkspaceReady();
     if (window.MiniPlugins) {
       await window.MiniPlugins.init({
         getActiveNote() {
@@ -2236,7 +2235,6 @@
         toast,
       });
     }
-    await hideSplash();
     if (!localStorage.getItem(LS.seenHelp)) showWelcome();
   }
 

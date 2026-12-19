@@ -483,6 +483,7 @@ body.no-sidebar .sidebar, body.no-rail .rail { opacity: 0; pointer-events: none;
   border-radius: 2px;
   background: var(--accent);
 }
+#secFolders .note-row.is-opening::before { animation: note-ready 260ms var(--ease) both; }
 .row.is-active svg { color: var(--accent); }
 .row svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
 .row .row-label { overflow: hidden; text-overflow: ellipsis; }
@@ -572,6 +573,7 @@ body.no-sidebar .sidebar, body.no-rail .rail { opacity: 0; pointer-events: none;
   border-radius: 0 0 3px 3px;
   background: var(--accent);
 }
+.tab.is-opening::before { transform-origin: left center; animation: tab-ready 260ms var(--ease) both; }
 .tab.is-active::after {
   content: "";
   position: absolute;
@@ -949,6 +951,7 @@ body.split-vertical .gutter::after { inset: 4px 0; }
 .st-spacer { flex: 1; }
 .st-dot { opacity: .55; }
 .st-state { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.st-state.is-loading::before { background: var(--muted); box-shadow: none; }
 .st-state::before {
   content: "";
   width: 6px; height: 6px;
@@ -1848,75 +1851,14 @@ body.split-vertical .gutter::after { inset: 4px 0; }
 .tour-actions { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
 .tour-spacer { flex: 1; }
 
-/* ---------- startup splash screen ---------- */
-
-.splash {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(circle at 32% 24%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 54%),
-    radial-gradient(circle at 74% 78%, rgba(53, 199, 188, .08), transparent 50%),
-    repeating-linear-gradient(0deg, color-mix(in srgb, var(--border) 22%, transparent) 0 1px, transparent 1px 32px),
-    repeating-linear-gradient(90deg, color-mix(in srgb, var(--border) 22%, transparent) 0 1px, transparent 1px 32px),
-    var(--bg);
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 260ms cubic-bezier(.7, 0, .84, 0), opacity 220ms cubic-bezier(.7, 0, .84, 0);
+/* The restored note becomes clear through its real tab and sidebar selection. */
+@keyframes note-ready {
+  from { transform: scaleY(.35); opacity: .45; }
+  to { transform: scaleY(1); opacity: 1; }
 }
-.splash.is-done {
-  clip-path: inset(0 0 100% 0);
-  opacity: 0;
-  pointer-events: none;
-}
-.splash-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  text-align: center;
-}
-.splash-logo {
-  border-radius: 20px;
-  box-shadow: 0 18px 46px rgba(0, 0, 0, .45);
-  animation: splashArrive 480ms cubic-bezier(.16, 1, .3, 1) both;
-}
-.splash-page {
-  transform-origin: center;
-  animation: splashPage 440ms 60ms cubic-bezier(.16, 1, .3, 1) both;
-}
-.splash-line {
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: splashLine 320ms cubic-bezier(.16, 1, .3, 1) both;
-}
-.splash-line.l1 { animation-delay: 160ms; }
-.splash-line.l2 { animation-delay: 230ms; }
-.splash-line.l3 { animation-delay: 300ms; }
-.splash-title {
-  font-size: 16px;
-  font-weight: 650;
-  letter-spacing: -.018em;
-  color: var(--text);
-  animation: splashWord 380ms 120ms cubic-bezier(.16, 1, .3, 1) both;
-}
-
-@keyframes splashArrive {
-  from { opacity: 0; transform: scale(1.18); }
-  to { opacity: 1; transform: scale(1); }
-}
-@keyframes splashPage {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes splashLine {
-  from { transform: scaleX(0); opacity: 0; }
-  to { transform: scaleX(1); opacity: 1; }
-}
-@keyframes splashWord {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes tab-ready {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
 /* ---------- reduced motion ---------- */

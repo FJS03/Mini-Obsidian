@@ -9,9 +9,12 @@ This sheet takes two minutes to read and covers everything you need.
 ---------------
 Double-click "Mini-Obsidian" on your desktop, or find it in the Start menu.
 
-Your browser opens the app. That is normal: Mini-Obsidian runs quietly in the
-background and you write in the browser window. Keep that window open while you
-work. Close the small "mini_obsidian" console window when you are finished.
+
+Mini-Obsidian opens in a normal browser window (Zen if installed, then Chrome,
+then Edge). The address bar and browser tabs stay visible. A minimized
+"Mini-Obsidian server" window
+keeps the site running on your computer. Leave it open while you work; close it
+when you are finished.
 
 
 2. WRITE A NOTE

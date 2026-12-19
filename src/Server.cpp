@@ -41,7 +41,7 @@ static std::string sanitizeExportName(const std::string& title) {
 }
 
 
-void Server::run(int port) {
+void Server::run(int port, bool openBrowser) {
     httplib::Server svr;
 
     // The whole front end lives in web/ as real files, so the UI can be edited
@@ -449,17 +449,12 @@ void Server::run(int port) {
     });
 
     std::cout << "Mini-Obsidian running at http://127.0.0.1:" << port << std::endl;
-    std::thread([](int p) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(400));
-        std::string url = "http://127.0.0.1:" + std::to_string(p);
-        std::string appArg = "--app=" + url;
-        HINSTANCE appRes = ShellExecuteA(NULL, "open", "msedge.exe", appArg.c_str(), NULL, SW_SHOWNORMAL);
-        if ((INT_PTR)appRes <= 32) {
-            appRes = ShellExecuteA(NULL, "open", "chrome.exe", appArg.c_str(), NULL, SW_SHOWNORMAL);
-        }
-        if ((INT_PTR)appRes <= 32) {
+    if (openBrowser) {
+        std::thread([](int p) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(400));
+            std::string url = "http://127.0.0.1:" + std::to_string(p);
             ShellExecuteA(NULL, "open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
-        }
-    }, port).detach();
+        }, port).detach();
+    }
     svr.listen("127.0.0.1", port);
 }
